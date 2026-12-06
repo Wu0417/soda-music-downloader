@@ -2,7 +2,13 @@ name: Windows Release
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 发布标签，例如 v1.2.0
+        required: false
   push:
+    tags:
+      - 'v*'
     paths:
       - '.github/workflows/windows-release.yml'
 
@@ -20,6 +26,15 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag.StartsWith("v")) { $tag = "${{ inputs.tag }}" }
+          if (-not $tag.StartsWith("v")) { $tag = "v" + (Select-String -Path core/version.go -Pattern 'AppVersion = "([^"]+)"').Matches[0].Groups[1].Value }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
       - name: Build CLI
         env:
           CGO_ENABLED: '0'
@@ -33,17 +48,20 @@ jobs:
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.9
-          name: Soda Music Downloader v1.1.9
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Soda Music Downloader ${{ steps.ver.outputs.tag }}
           body: |
             ## 内容
 
-            - iOS 风格界面
-            - 全新应用图标
+            - 全平台 Cookie 自动择优：网页端、本机浏览器、本机客户端三处各取一份，实测延迟后接入能登录且最快的一份
+            - 设置页新增「Cookie 自动择优（全部平台）」，逐平台显示来源、延迟与到期时间
+            - 启动软件时自动跑一次择优，不改动原本可用的 Cookie
+            - 不再写入无法使用的 Cookie（加密或过期内容一律跳过）
+            - 「打开发布页」始终指向本仓库的发布页
+            - iOS 风格界面、全新应用图标
             - 内置汽水音乐客户端 Cookie 自动读取与同步
             - 自动探测本机汽水客户端签名器
             - 移除桌宠
-            - 「关于」与更新检查指向本仓库
 
             ## 下载
 

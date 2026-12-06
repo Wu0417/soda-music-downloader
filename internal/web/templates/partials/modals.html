@@ -470,6 +470,16 @@
                 </p>
                 <p class="setting-hint" id="setting-soda-local-signer-state" style="margin-left: 0;"></p>
                 <div class="cookie-item">
+                    <label for="cookie-auto-pick">Cookie 自动择优（全部平台）</label>
+                    <button type="button" class="btn-pill btn-pill-switch" id="cookie-auto-pick" onclick="autoPickAllCookies()">
+                        <i class="fa-solid fa-bolt" aria-hidden="true"></i> 自动选用可用的最快 Cookie
+                    </button>
+                    <p class="setting-hint" id="cookie-auto-pick-state" style="margin-left: 0;">
+                        每个平台都比一遍「网页端登录」「本机浏览器」「本机客户端」里的 Cookie，实测一次真实延迟后接入能登录且最快的那份；启动软件时也会自动跑一次。
+                    </p>
+                    <div id="cookie-auto-pick-list" style="margin-left: 0;"></div>
+                </div>
+                <div class="cookie-item">
                     <label for="soda-cookie-from-client">汽水 Cookie 自动同步</label>
                     <button type="button" class="btn-pill btn-pill-switch" id="soda-cookie-from-client" onclick="syncSodaCookieFromClient()">
                         <i class="fa-solid fa-rotate" aria-hidden="true"></i> 从汽水客户端读取 Cookie

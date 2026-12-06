@@ -605,9 +605,9 @@ func StartWithOptions(port string, opts StartOptions) {
 	RoutePrefix = NormalizeBasePath(opts.BasePath)
 	localDownloadAuthBypass.Store(opts.DisableAuth)
 	core.CM.Load()
-	// 启动时静默同步一次本机汽水客户端登录态：仅在尚未配置汽水 Cookie 时生效，
-	// 失败（没装客户端 / 没登录）不打扰用户。
-	go core.AutoSyncSodaCookieFromClient()
+	// 启动时自动择优：全平台各取「网页端 / 本机浏览器 / 本机客户端」的 Cookie，
+	// 实测延迟后装上能登录且最快的那份。失败不打扰用户，保持原配置。
+	go core.AutoSelectAllCookiesOnStart()
 	if !opts.DisableAuth {
 		settings, err := core.GetWebAuthSettings()
 		if err != nil {
@@ -727,6 +727,47 @@ func StartWithOptions(port string, opts StartOptions) {
 		c.JSON(200, payload)
 	})
 
+	// 自动择优：网页端与客户端各取一份 Cookie，探测延迟后写入最快可用的那份。
+	configAPI.POST("/cookies/soda/auto", func(c *gin.Context) {
+		result, changed, err := core.AutoSelectSodaCookie(true)
+		if err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, core.ErrSodaClientCookieNotFound) || errors.Is(err, core.ErrSodaClientCookieUnsupported) {
+				status = http.StatusBadRequest
+			}
+			c.JSON(status, gin.H{"error": err.Error()})
+			return
+		}
+		payload := gin.H{
+			"status":  "ok",
+			"updated": changed,
+			"source":  result.Source,
+			"label":   result.Label,
+			"count":   result.Count,
+			"cookie":  result.Cookie,
+			"latency_ms": result.Latency.Milliseconds(),
+		}
+		if !result.ExpiresAt.IsZero() {
+			payload["expires"] = result.ExpiresAt.Local().Format("2006-01-02")
+		}
+		c.JSON(200, payload)
+	})
+	// 全平台自动择优：网页端 / 本机浏览器 / 本机客户端三处 Cookie 各取一份，
+	// 实测延迟后写入能登录且最快的那份。
+	configAPI.POST("/cookies/auto", func(c *gin.Context) {
+		statuses := core.AutoSelectAllCookies()
+		updated := make([]string, 0, len(statuses))
+		for _, s := range statuses {
+			if s.Changed {
+				updated = append(updated, s.Source)
+			}
+		}
+		c.JSON(200, gin.H{
+			"status":  "ok",
+			"updated": updated,
+			"results": statuses,
+		})
+	})
 	api.GET("/settings", func(c *gin.Context) {
 		c.JSON(200, publicWebSettingsPayload())
 	})

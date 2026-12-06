@@ -156,15 +156,22 @@ func checkLatestRelease(ctx context.Context, repoURL string, proxyEnabled bool, 
 	}
 	proxiedURL := proxiedGitHubURL(downloadURL, proxyURL, proxyEnabled)
 
+	canonicalRepoURL := fmt.Sprintf("https://github.com/%s/%s", owner, repo)
+	// 「打开发布页」永远指向本仓库的发布页：接口取不到具体 tag 时回落到最新发布页。
+	releaseURL := strings.TrimSpace(release.HTMLURL)
+	if releaseURL == "" {
+		releaseURL = canonicalRepoURL + "/releases/latest"
+	}
+
 	return updateCheckResponse{
 		CurrentVersion:  current,
 		LatestVersion:   latest,
 		UpdateAvailable: updateAvailable,
 		ReleaseName:     strings.TrimSpace(release.Name),
-		ReleaseURL:      strings.TrimSpace(release.HTMLURL),
+		ReleaseURL:      releaseURL,
 		DownloadURL:     downloadURL,
 		ProxiedURL:      proxiedURL,
-		RepoURL:         fmt.Sprintf("https://github.com/%s/%s", owner, repo),
+		RepoURL:         canonicalRepoURL,
 		ProxyEnabled:    proxyEnabled,
 		ProxyURL:        proxyURL,
 		Assets:          assets,

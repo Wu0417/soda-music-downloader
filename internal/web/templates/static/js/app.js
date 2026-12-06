@@ -12410,3 +12410,72 @@ async function syncSodaCookieFromClient() {
     if (button) button.disabled = false;
   }
 }
+
+async function autoPickAllCookies() {
+  const button = document.getElementById("cookie-auto-pick");
+  const state = document.getElementById("cookie-auto-pick-state");
+  const list = document.getElementById("cookie-auto-pick-list");
+  const setState = (text, isError) => {
+    if (!state) return;
+    state.textContent = text;
+    state.style.color = isError ? "#dc2626" : "";
+  };
+  if (button) button.disabled = true;
+  if (list) list.innerHTML = "";
+  setState("正在逐个平台探测「网页端 / 本机浏览器 / 本机客户端」的 Cookie...");
+  try {
+    const response = await fetch(API_ROOT + "/cookies/auto", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (handleConfigAuthResponse(response, payload)) return;
+    if (!response.ok) {
+      throw new Error(payload?.error || "自动择优失败");
+    }
+    const results = Array.isArray(payload?.results) ? payload.results : [];
+    let okCount = 0;
+    let changedCount = 0;
+    if (list) {
+      list.innerHTML = "";
+      results.forEach((item) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:8px;align-items:baseline;font-size:12px;line-height:1.9;";
+        const name = document.createElement("span");
+        name.style.cssText = "min-width:84px;font-weight:600;";
+        name.textContent = item.name || item.source;
+        const detail = document.createElement("span");
+        const parts = [];
+        if (item.origin_text) parts.push(item.origin_text);
+        if (item.reachable && item.latency_ms >= 0) parts.push(item.latency_ms + "ms");
+        if (item.count) parts.push(item.count + " 项");
+        if (item.expires) parts.push("到期 " + item.expires);
+        if (item.error) parts.push(item.error);
+        if (item.changed) parts.push("已切换");
+        detail.textContent = parts.join(" · ");
+        detail.style.color = item.error ? "#dc2626" : (item.changed ? "#059669" : "");
+        row.appendChild(name);
+        row.appendChild(detail);
+        list.appendChild(row);
+        if (item.reachable) okCount += 1;
+        if (item.changed) changedCount += 1;
+      });
+    }
+    results.forEach((item) => {
+      if (!item.changed) return;
+      const input = document.getElementById("cookie-" + item.source);
+      if (input && item.cookie) input.value = item.cookie;
+    });
+    if (changedCount > 0) {
+      setState(`已完成：${okCount} 个平台探测可用，${changedCount} 个平台换成更快的 Cookie，已保存。`);
+    } else if (okCount > 0) {
+      setState(`已完成：${okCount} 个平台探测可用，当前使用的已是最优 Cookie。`);
+    } else {
+      setState("没有探测到可用 Cookie：请先在网页端登录对应平台，或登录本机客户端后重试。", true);
+    }
+  } catch (error) {
+    setState(error.message || "自动择优失败", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
