@@ -234,6 +234,13 @@
                     <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
                 </button>
                 <div class="cookie-item setting-item">
+                    <label for="setting-update-status-text">版本检测（每 6 小时自动识别一次）</label>
+                    <p class="setting-hint" id="setting-update-status-text" style="margin-left: 0;">正在读取版本信息…</p>
+                    <button type="button" class="btn-pill btn-pill-switch" id="setting-update-refresh" onclick="refreshAppUpdate()">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 立即检查最新版本
+                    </button>
+                </div>
+                <div class="cookie-item setting-item">
                     <label class="setting-toggle" for="setting-vg-change-cover">
                         <input type="checkbox" id="setting-vg-change-cover">
                         <span class="setting-switch" aria-hidden="true"></span>

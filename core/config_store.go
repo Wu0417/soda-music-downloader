@@ -32,7 +32,8 @@ const (
 	DefaultAccentColor              = "#007AFF"
 	DefaultLyricHighlightColor      = "#007AFF"
 	DefaultAudioQuality             = "high"
-	DefaultUpdateRepoURL            = "https://github.com/guohuiyuan/go-music-dl"
+	DefaultUpdateRepoURL            = "https://github.com/Wu0417/soda-music-downloader"
+	legacyUpstreamRepoURL           = "https://github.com/guohuiyuan/go-music-dl"
 	DefaultGithubProxyURL           = "https://edgeone.gh-proxy.com"
 	webSettingsKey                  = "web_settings"
 	webAuthSettingsKey              = "web_auth_settings"
@@ -320,7 +321,8 @@ func normalizeWebSettings(settings WebSettings) WebSettings {
 		settings.VersionFilterKeywords = string([]rune(settings.VersionFilterKeywords)[:240])
 	}
 	settings.UpdateRepoURL = strings.TrimSpace(settings.UpdateRepoURL)
-	if settings.UpdateRepoURL == "" {
+	// 历史配置里可能存着上游地址，统一纠正为本仓库，保证版本检测认的是自己的发布页。
+	if settings.UpdateRepoURL == "" || settings.UpdateRepoURL == legacyUpstreamRepoURL {
 		settings.UpdateRepoURL = DefaultUpdateRepoURL
 	}
 	settings.GithubProxyURL = strings.TrimSpace(settings.GithubProxyURL)

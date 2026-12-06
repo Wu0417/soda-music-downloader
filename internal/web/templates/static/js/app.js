@@ -4056,7 +4056,10 @@ document.addEventListener("DOMContentLoaded", function () {
   bindSettingsTabs();
   bindAuthFloat();
   refreshAuthFloat();
-  fetchWebSettings().finally(() => maybeAutoCheckUpdate());
+  fetchWebSettings().finally(() => {
+    maybeAutoCheckUpdate();
+    initUpdateStatusCard();
+  });
   bindPageNavigationEvents();
   initializePageContent(document);
   syncTVFocusableElements(document);
@@ -6307,7 +6310,9 @@ async function checkAppUpdate(options = {}) {
         : `已是最新版本 v${payload.current_version}`;
       status.className = `setting-inline-status ${payload.update_available ? "success" : ""}`;
     }
-    if (payload.update_available || options.showNoUpdate) {
+    if (options.bannerOnly) {
+      if (payload.update_available) showUpdateBanner(payload);
+    } else if (payload.update_available || options.showNoUpdate) {
       openUpdateModal(payload);
     }
     return payload;
@@ -6323,8 +6328,16 @@ async function checkAppUpdate(options = {}) {
   }
 }
 
-function maybeAutoCheckUpdate() {
+async function maybeAutoCheckUpdate() {
   if (!webSettings.autoCheckUpdate) return;
+
+  // 服务端每 6 小时查一次仓库并缓存，这里先零等待读缓存。
+  const cached = await fetchCachedUpdate();
+  if (cached && cached.update_available) {
+    showUpdateBanner(cached);
+    return;
+  }
+
   const key = "musicdl:update_checked_at";
   const now = Date.now();
   try {
@@ -6334,7 +6347,92 @@ function maybeAutoCheckUpdate() {
     }
     localStorage.setItem(key, String(now));
   } catch (_) {}
-  checkAppUpdate({ silent: true });
+  const payload = await checkAppUpdate({ silent: true, bannerOnly: true });
+  if (payload && payload.update_available) showUpdateBanner(payload);
+}
+
+async function fetchCachedUpdate() {
+  try {
+    const response = await fetch(`${API_ROOT}/app_update/latest`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const payload = await response.json().catch(() => null);
+    if (!payload || !payload.ready) return null;
+    return payload;
+  } catch (_) {
+    return null;
+  }
+}
+
+function updateDismissedVersion() {
+  try {
+    return localStorage.getItem("musicdl:update_dismissed_version") || "";
+  } catch (_) {
+    return "";
+  }
+}
+
+function showUpdateBanner(info) {
+  if (!info || !info.update_available) return;
+  const latest = String(info.latest_version || "");
+  const current = String(info.current_version || "");
+  if (!latest || latest === updateDismissedVersion()) return;
+  if (document.getElementById("appUpdateBanner")) return;
+
+  const banner = document.createElement("div");
+  banner.id = "appUpdateBanner";
+  banner.style.cssText = [
+    "position:fixed",
+    "right:20px",
+    "bottom:20px",
+    "z-index:9999",
+    "max-width:340px",
+    "padding:14px 16px",
+    "border-radius:14px",
+    "background:#ffffff",
+    "box-shadow:0 12px 32px rgba(15,23,42,.18)",
+    "border:1px solid rgba(15,23,42,.08)",
+    "font-size:13px",
+    "line-height:1.6",
+    "color:#0f172a",
+  ].join(";");
+
+  const title = document.createElement("div");
+  title.style.cssText = "font-weight:600;margin-bottom:4px;";
+  title.textContent = `发现新版本 v${latest}`;
+  const desc = document.createElement("div");
+  desc.style.cssText = "color:#64748b;margin-bottom:10px;";
+  desc.textContent = `当前 v${current || "-"}，仓库最新 v${latest}`;
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
+
+  const later = document.createElement("button");
+  later.type = "button";
+  later.textContent = "忽略此版本";
+  later.style.cssText =
+    "border:1px solid rgba(15,23,42,.12);background:#f8fafc;border-radius:9px;padding:6px 12px;font-size:12px;cursor:pointer;color:#475569;";
+  later.addEventListener("click", () => {
+    try {
+      localStorage.setItem("musicdl:update_dismissed_version", latest);
+    } catch (_) {}
+    banner.remove();
+  });
+
+  const view = document.createElement("button");
+  view.type = "button";
+  view.textContent = "查看更新";
+  view.style.cssText =
+    "border:none;background:#007aff;color:#fff;border-radius:9px;padding:6px 14px;font-size:12px;cursor:pointer;";
+  view.addEventListener("click", () => {
+    banner.remove();
+    openUpdateModal(info);
+  });
+
+  actions.append(later, view);
+  banner.append(title, desc, actions);
+  document.body.appendChild(banner);
 }
 
 function openUpdateModal(updateInfo = null) {
@@ -12475,6 +12573,75 @@ async function autoPickAllCookies() {
     }
   } catch (error) {
     setState(error.message || "自动择优失败", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+
+function formatUpdateCheckedAt(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const two = (n) => String(n).padStart(2, "0");
+  return `${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+function applyUpdateStatusCard(info, extraLabel) {
+  const el = document.getElementById("setting-update-status-text");
+  if (!el || !info) return;
+  const current = info.current_version || "-";
+  const latest = info.latest_version || "-";
+  const checkedAt = formatUpdateCheckedAt(info.checked_at);
+  if (info.update_available) {
+    el.textContent = `当前 v${current}，仓库最新 v${latest}，有新版本可更新${checkedAt ? `（检查于 ${checkedAt}）` : ""}${extraLabel || ""}`;
+    el.style.color = "#059669";
+  } else if (latest === "-") {
+    el.textContent = info.error ? `暂时无法读取仓库版本：${info.error}` : "正在读取版本信息…";
+    el.style.color = "#dc2626";
+  } else {
+    el.textContent = `当前 v${current}，已是最新版本${checkedAt ? `（检查于 ${checkedAt}）` : ""}${extraLabel || ""}`;
+    el.style.color = "";
+  }
+}
+
+async function initUpdateStatusCard() {
+  const info = await fetchCachedUpdate();
+  if (!info) {
+    const el = document.getElementById("setting-update-status-text");
+    if (el) el.textContent = "正在读取仓库版本信息…";
+    return;
+  }
+  applyUpdateStatusCard(info);
+}
+
+async function refreshAppUpdate() {
+  const button = document.getElementById("setting-update-refresh");
+  const el = document.getElementById("setting-update-status-text");
+  if (button) button.disabled = true;
+  if (el) {
+    el.textContent = "正在向仓库查询最新版本…";
+    el.style.color = "";
+  }
+  try {
+    const response = await fetch(`${API_ROOT}/app_update/refresh`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload || payload.error) {
+      throw new Error((payload && payload.error) || "检查最新版本失败");
+    }
+    applyUpdateStatusCard(payload, "，刚刚刷新");
+    try { localStorage.setItem("musicdl:update_checked_at", String(Date.now())); } catch (_) {}
+    if (payload.update_available) {
+      showUpdateBanner(payload);
+    }
+  } catch (error) {
+    if (el) {
+      el.textContent = error.message || "检查最新版本失败";
+      el.style.color = "#dc2626";
+    }
   } finally {
     if (button) button.disabled = false;
   }
