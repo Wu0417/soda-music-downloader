@@ -1,0 +1,54 @@
+name: Windows Release
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/windows-release.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build CLI
+        env:
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags="-s -w" -o music-dl.exe ./cmd/music-dl
+
+      - name: Build Desktop
+        env:
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o "Soda Music Downloader.exe" ./desktop_go
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.9
+          name: Soda Music Downloader v1.1.9
+          body: |
+            ## 内容
+
+            - iOS 风格界面
+            - 全新应用图标
+            - 内置汽水音乐客户端 Cookie 自动读取与同步
+            - 自动探测本机汽水客户端签名器
+            - 移除桌宠
+            - 「关于」与更新检查指向本仓库
+
+            ## 下载
+
+            - `Soda Music Downloader.exe`：桌面版，双击即用
+            - `music-dl.exe`：命令行 / 服务端版本
+          files: |
+            music-dl.exe
+            Soda Music Downloader.exe
