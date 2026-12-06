@@ -4049,6 +4049,11 @@ function initializeTVMode() {
 }
 
 document.addEventListener("DOMContentLoaded", function () {
+  if (new URLSearchParams(window.location.search).get("guide") === "1") {
+    openUsageGuide();
+  } else {
+    initUsageGuide();
+  }
   initializeTVMode();
   loadWebSettingsFromCache();
   applyWebSettings(webSettings);
@@ -12645,4 +12650,73 @@ async function refreshAppUpdate() {
   } finally {
     if (button) button.disabled = false;
   }
+}
+
+// ==========================================
+// 使用说明弹窗
+// ==========================================
+const USAGE_GUIDE_SEEN_KEY = "musicdl:usage_guide_seen";
+const USAGE_GUIDE_AUTO_KEY = "musicdl:usage_guide_auto";
+const USAGE_GUIDE_REVISION = "1";
+
+function usageGuideAutoEnabled() {
+  try { return localStorage.getItem(USAGE_GUIDE_AUTO_KEY) === "1"; } catch (_) { return false; }
+}
+
+function usageGuideSeenRevision() {
+  try { return localStorage.getItem(USAGE_GUIDE_SEEN_KEY) || ""; } catch (_) { return ""; }
+}
+
+async function syncUsageGuideVersion() {
+  const el = document.getElementById("usageGuideVersion");
+  if (!el || el.dataset.filled === "1") return;
+  const cached = await fetchCachedUpdate();
+  if (cached && cached.current_version) {
+    el.textContent = `v${cached.current_version}`;
+    el.dataset.filled = "1";
+  }
+}
+
+function openUsageGuide() {
+  const modal = document.getElementById("usageGuideModal");
+  if (!modal) return;
+  const body = document.getElementById("usageGuideBody");
+  if (body) body.scrollTop = 0;
+  const full = document.getElementById("usageGuideFull");
+  if (full) full.hidden = true;
+  const fullBtn = document.getElementById("usageGuideFullBtn");
+  if (fullBtn) fullBtn.textContent = "查看完整说明";
+  const box = document.getElementById("usageGuideDontShow");
+  if (box) box.checked = !usageGuideAutoEnabled();
+  modal.style.display = "flex";
+  void syncUsageGuideVersion();
+}
+
+function toggleUsageGuideFull() {
+  const full = document.getElementById("usageGuideFull");
+  const btn = document.getElementById("usageGuideFullBtn");
+  if (!full) return;
+  const show = full.hidden;
+  full.hidden = !show;
+  if (btn) btn.textContent = show ? "收起完整说明" : "查看完整说明";
+  if (show && full.scrollIntoView) {
+    full.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+}
+
+function closeUsageGuide() {
+  const modal = document.getElementById("usageGuideModal");
+  if (!modal) return;
+  const box = document.getElementById("usageGuideDontShow");
+  try {
+    localStorage.setItem(USAGE_GUIDE_SEEN_KEY, USAGE_GUIDE_REVISION);
+    localStorage.setItem(USAGE_GUIDE_AUTO_KEY, box && !box.checked ? "1" : "0");
+  } catch (_) {}
+  modal.style.display = "none";
+}
+
+function initUsageGuide() {
+  const seen = usageGuideSeenRevision();
+  if (seen === USAGE_GUIDE_REVISION && !usageGuideAutoEnabled()) return;
+  openUsageGuide();
 }

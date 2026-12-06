@@ -233,6 +233,14 @@
                     </span>
                     <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
                 </button>
+                <button type="button" class="cookie-item setting-item setting-link-row" onclick="openUsageGuide()">
+                    <span class="setting-link-icon"><i class="fa-solid fa-book-open"></i></span>
+                    <span class="setting-link-body">
+                        <span class="setting-link-title">使用说明</span>
+                        <span class="setting-link-desc">搜索、下载、Cookie 自动择优与版本检测的操作指引</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
+                </button>
                 <div class="cookie-item setting-item">
                     <label for="setting-update-status-text">版本检测（每 6 小时自动识别一次）</label>
                     <p class="setting-hint" id="setting-update-status-text" style="margin-left: 0;">正在读取版本信息…</p>
@@ -590,6 +598,92 @@
             <div class="update-modal-actions">
                 <button type="button" class="btn-pill btn-pill-dl" onclick="closeUpdateModal()">关闭</button>
                 <button type="button" id="appUpdateOpenRepoBtn" class="btn-pill btn-pill-primary" onclick="openLatestUpdatePage('release')"><i class="fa-solid fa-arrow-up-right-from-square"></i> 打开发布页</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="usageGuideModal" class="modal-overlay usage-guide-overlay" style="z-index: 1009;">
+    <div class="modal usage-guide-modal" role="dialog" aria-modal="true" aria-labelledby="usageGuideTitle">
+        <div class="usage-guide-header">
+            <div class="usage-guide-head-left">
+                <div class="usage-guide-badge"><i class="fa-solid fa-music"></i></div>
+                <div class="usage-guide-head-text">
+                    <h3 class="usage-guide-title" id="usageGuideTitle">使用说明</h3>
+                    <p class="usage-guide-sub">Soda Music Downloader <span id="usageGuideVersion">v1.2.1</span> · 一分钟看完，之后随时可在「设置 → 关于」重新打开</p>
+                </div>
+            </div>
+            <div class="modal-close usage-guide-close" onclick="closeUsageGuide()" role="button" tabindex="0" aria-label="关闭使用说明"><i class="fa-solid fa-xmark"></i></div>
+        </div>
+
+        <div class="usage-guide-body" id="usageGuideBody">
+            <div class="usage-guide-hero">
+                <h4>欢迎使用 Soda Music Downloader</h4>
+                <p>搜索、试听、下载一站式完成。内置汽水音乐会员音质支持，Cookie 会自动从网页端、本机浏览器与客户端里挑最快的一份。</p>
+                <div class="usage-guide-tags">
+                    <span class="usage-guide-tag">多平台音源</span>
+                    <span class="usage-guide-tag">会员音质</span>
+                    <span class="usage-guide-tag">自动择优 Cookie</span>
+                    <span class="usage-guide-tag">版本自动检测</span>
+                </div>
+            </div>
+
+            <div class="usage-guide-steps">
+                <div class="usage-guide-step">
+                    <div class="usage-guide-step-no">1</div>
+                    <div class="usage-guide-step-main">
+                        <div class="usage-guide-step-title">搜索与试听</div>
+                        <div class="usage-guide-step-desc">顶部搜索框输入歌名、歌手或专辑，回车即出结果；点歌曲即可试听，播放条固定在底部。</div>
+                    </div>
+                </div>
+                <div class="usage-guide-step">
+                    <div class="usage-guide-step-no">2</div>
+                    <div class="usage-guide-step-main">
+                        <div class="usage-guide-step-title">选择音质并下载</div>
+                        <div class="usage-guide-step-desc">在「设置 → 下载与同步」里为每个平台预设默认音质；单曲下载时可临时切换。灰色档位表示当前 Cookie 不可用，会按可用档位自动向下回退。</div>
+                    </div>
+                </div>
+                <div class="usage-guide-step is-alt">
+                    <div class="usage-guide-step-no">3</div>
+                    <div class="usage-guide-step-main">
+                        <div class="usage-guide-step-title">平台 Cookie <span class="usage-guide-pill">自动择优</span></div>
+                        <div class="usage-guide-step-desc">打开「设置 → 平台 Cookie」，点一次「自动选用可用的最快 Cookie」：会把网页端、本机浏览器、本机客户端三处的 Cookie 各测一次延迟，接入能登录且最快的那份，之后每次启动自动维护。</div>
+                    </div>
+                </div>
+                <div class="usage-guide-step is-alt">
+                    <div class="usage-guide-step-no">4</div>
+                    <div class="usage-guide-step-main">
+                        <div class="usage-guide-step-title">版本更新</div>
+                        <div class="usage-guide-step-desc">软件每 6 小时自动识别一次仓库最新版本。有新版本时右下角会提示，点「查看更新」可看到更新内容与下载入口。</div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="usage-guide-note">小提示：<span class="usage-guide-kbd">空格</span> 播放 / 暂停，<span class="usage-guide-kbd">Ctrl</span> + <span class="usage-guide-kbd">←</span> / <span class="usage-guide-kbd">→</span> 切换上下曲，快捷键可在设置里改。</p>
+
+            <div class="usage-guide-full" id="usageGuideFull" hidden>
+                <div class="usage-guide-full-title">快捷键与常用设置入口</div>
+                <ul class="usage-guide-list">
+                    <li><span class="usage-guide-kbd">空格</span> 播放 / 暂停</li>
+                    <li><span class="usage-guide-kbd">Ctrl</span> + <span class="usage-guide-kbd">←</span> / <span class="usage-guide-kbd">→</span> 切换上一首 / 下一首</li>
+                    <li>「设置 → 下载与同步」：为每个平台设定默认音质与下载目录</li>
+                    <li>「设置 → 平台 Cookie」：一键自动择优，也可手动粘贴 Cookie</li>
+                    <li>「设置 → 关于」：版本检测、重新打开本说明</li>
+                </ul>
+            </div>
+
+            <div class="usage-guide-disclaimer">
+                <div class="usage-guide-disclaimer-head"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>免责声明</div>
+                <p>本软件为个人学习与自用工具，<strong>不存储、不分发任何音频文件</strong>，所有内容均来自各平台公开接口，版权归原平台及版权方所有。</p>
+                <p>请勿用于商业用途、批量抓取或传播。下载内容请在 24 小时内自行删除，若所在地区或平台规则不允许，请立即停止使用并卸载。因使用本软件产生的一切后果由使用者自行承担。</p>
+            </div>
+        </div>
+
+        <div class="usage-guide-footer">
+            <label class="usage-guide-dontshow"><input type="checkbox" id="usageGuideDontShow"> <span>下次启动不再自动显示</span></label>
+            <div class="usage-guide-actions">
+                <button type="button" class="btn-pill" id="usageGuideFullBtn" onclick="toggleUsageGuideFull()">查看完整说明</button>
+                <button type="button" class="btn-pill btn-pill-primary" onclick="closeUsageGuide()">开始使用</button>
             </div>
         </div>
     </div>

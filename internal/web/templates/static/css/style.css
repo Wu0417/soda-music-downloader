@@ -4151,3 +4151,99 @@ html[data-theme="dark"] .lan-url-code {
         animation: none !important;
     }
 }
+
+/* ===== 使用说明弹窗 ===== */
+.usage-guide-overlay { padding: 20px; box-sizing: border-box; }
+.usage-guide-modal {
+    width: min(660px, 100%);
+    max-width: 660px;
+    max-height: calc(100vh - 56px);
+    padding: 0;
+    border: 1px solid rgba(0,122,255,.20);
+    border-radius: 20px;
+    overflow: hidden;
+}
+.usage-guide-header {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+    margin: 0; padding: 22px 24px 18px;
+    border-bottom: 1px solid #edf2f7;
+}
+.usage-guide-head-left { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.usage-guide-badge {
+    width: 46px; height: 46px; border-radius: 13px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #6fb6ff 0%, var(--primary-color) 100%);
+    box-shadow: 0 8px 18px rgba(0,122,255,.28);
+}
+.usage-guide-badge i { color: #fff; font-size: 20px; }
+.usage-guide-head-text { min-width: 0; }
+.usage-guide-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .2px; color: var(--text-main); }
+.usage-guide-sub { margin: 4px 0 0; font-size: 12px; color: var(--text-sub); line-height: 1.45; }
+.usage-guide-close {
+    width: 34px; height: 34px; flex-shrink: 0; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.usage-guide-close:hover { background: #f1f5f9; color: var(--error-color); }
+.usage-guide-body { padding: 20px 24px 6px; overflow-y: auto; flex: 1; min-height: 0; }
+.usage-guide-hero {
+    border-radius: 16px; padding: 16px 18px; margin-bottom: 18px;
+    background: linear-gradient(120deg, #eef6ff 0%, #f7fcff 62%, #f2fbf7 100%);
+    border: 1px solid rgba(0,122,255,.12);
+}
+.usage-guide-hero h4 { margin: 0 0 6px; font-size: 15px; color: var(--text-main); }
+.usage-guide-hero p { margin: 0; font-size: 12.5px; color: #4a5568; line-height: 1.7; }
+.usage-guide-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.usage-guide-tag {
+    font-size: 11px; padding: 3px 9px; border-radius: 20px;
+    background: #fff; border: 1px solid rgba(0,122,255,.18); color: #0369a1;
+}
+.usage-guide-steps { display: flex; flex-direction: column; gap: 10px; }
+.usage-guide-step {
+    display: flex; gap: 13px; padding: 13px 14px;
+    border: 1px solid #e2e8f0; border-radius: 14px; background: #fff;
+    transition: border-color .18s, box-shadow .18s;
+}
+.usage-guide-step:hover { border-color: rgba(0,122,255,.35); box-shadow: 0 6px 16px rgba(0,122,255,.08); }
+.usage-guide-step-no {
+    width: 26px; height: 26px; flex-shrink: 0; border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, #6fb6ff, #007AFF);
+}
+.usage-guide-step.is-alt .usage-guide-step-no { background: linear-gradient(135deg, #4ade80, #059669); }
+.usage-guide-step-main { min-width: 0; }
+.usage-guide-step-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; margin-bottom: 4px; color: var(--text-main); }
+.usage-guide-step-desc { font-size: 12.5px; color: var(--text-sub); line-height: 1.65; }
+.usage-guide-pill { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+.usage-guide-kbd {
+    display: inline-block; padding: 1px 6px; margin: 0 1px; border-radius: 6px;
+    border: 1px solid #e2e8f0; background: #f8fafc; font-size: 11.5px; color: #475569;
+    font-family: inherit;
+}
+.usage-guide-note { margin: 16px 0 6px; font-size: 11.5px; color: #94a3b8; line-height: 1.6; }
+.usage-guide-full { margin: 10px 0 4px; padding: 12px 14px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.usage-guide-full-title { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 8px; }
+.usage-guide-list { margin: 0; padding-left: 18px; font-size: 12px; color: #64748b; line-height: 1.9; }
+.usage-guide-list li { margin: 0; }
+.usage-guide-disclaimer {
+    margin: 14px 0 10px; padding: 12px 14px 12px 15px; border-radius: 12px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3px solid #cbd5e1;
+}
+.usage-guide-disclaimer-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+.usage-guide-disclaimer-head i { color: #94a3b8; font-size: 13px; }
+.usage-guide-disclaimer p { margin: 0; font-size: 11.5px; line-height: 1.7; color: #7c8798; }
+.usage-guide-disclaimer p + p { margin-top: 5px; }
+.usage-guide-disclaimer strong { font-weight: 600; color: #64748b; }
+.usage-guide-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 0; padding: 16px 24px;
+    border-top: 1px solid #edf2f7; background: #fff;
+}
+.usage-guide-dontshow { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-sub); cursor: pointer; }
+.usage-guide-dontshow input { width: 15px; height: 15px; accent-color: var(--primary-color); }
+.usage-guide-actions { display: flex; align-items: center; gap: 10px; }
+.usage-guide-actions .btn-pill { font-size: 13.5px; padding: 9px 20px; border-radius: 20px; }
+@media (max-width: 560px) {
+    .usage-guide-header, .usage-guide-body, .usage-guide-footer { padding-left: 16px; padding-right: 16px; }
+    .usage-guide-footer { flex-direction: column; align-items: flex-start; }
+}
