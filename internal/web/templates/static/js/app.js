@@ -25,7 +25,7 @@ const DOWNLOAD_DIR_PRESET_VALUES = [
   "/sdcard/Download",
 ];
 const DOWNLOAD_DIR_PRESETS = new Set(DOWNLOAD_DIR_PRESET_VALUES);
-const DEFAULT_UPDATE_REPO_URL = "https://github.com/WU040417/soda-music-downloader";
+const DEFAULT_UPDATE_REPO_URL = "https://github.com/Wu0417/soda-music-downloader";
 const DEFAULT_GITHUB_PROXY_URL = "https://edgeone.gh-proxy.com";
 const DEFAULT_DOWNLOAD_TIP_DURATION = 8;
 const DEFAULT_AUDIO_QUALITY = "high";
