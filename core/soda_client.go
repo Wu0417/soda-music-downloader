@@ -2,7 +2,9 @@ package core
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/guohuiyuan/music-lib/soda"
 )
@@ -31,12 +33,85 @@ func SodaSignerConfig() (string, string) {
 }
 
 // SodaClientDir 返回当前生效的汽水音乐客户端安装目录。
-// QISHUI_CLIENT_DIR 优先于界面设置；空值表示由 music-lib 自动探测默认安装位置。
+// QISHUI_CLIENT_DIR 优先于界面设置；都没填时先试 music-lib 的默认位置，
+// 再在前面探测常见但非默认的安装位置（客户端装在 D:\Soda Music 这类目录时也能自动认出来）。
 func SodaClientDir() string {
 	if dir := strings.TrimSpace(os.Getenv(soda.LocalSignerEnvClientDir)); dir != "" {
 		return normalizeSodaClientDir(dir)
 	}
-	return normalizeSodaClientDir(GetWebSettings().SodaClientDir)
+	if dir := normalizeSodaClientDir(GetWebSettings().SodaClientDir); dir != "" {
+		return dir
+	}
+	return detectSodaClientDir()
+}
+
+// detectedSodaClientDir 缓存一次探测结果：设置页每次刷新都会调用，避免反复扫目录。
+var (
+	detectedSodaClientDirOnce sync.Once
+	detectedSodaClientDirPath string
+)
+
+func detectSodaClientDir() string {
+	detectedSodaClientDirOnce.Do(func() {
+		for _, root := range sodaClientDirRoots() {
+			if dir := firstSodaClientDirIn(root); dir != "" {
+				detectedSodaClientDirPath = dir
+				return
+			}
+		}
+	})
+	return detectedSodaClientDirPath
+}
+
+// sodaClientDirRoots 列出可能包含「版本号子目录」的父目录。
+func sodaClientDirRoots() []string {
+	roots := make([]string, 0, 16)
+	if local := strings.TrimSpace(os.Getenv("LOCALAPPDATA")); local != "" {
+		roots = append(roots,
+			filepath.Join(local, "Programs", "Soda Music"),
+			filepath.Join(local, "Programs", "汽水音乐"),
+		)
+	}
+	for _, envName := range []string{"ProgramFiles", "ProgramFiles(x86)"} {
+		if dir := strings.TrimSpace(os.Getenv(envName)); dir != "" {
+			roots = append(roots, filepath.Join(dir, "Soda Music"), filepath.Join(dir, "汽水音乐"))
+		}
+	}
+	// 用户把客户端装到数据盘根目录的情况很常见（例如 D:\Soda Music\3.9.0）。
+	for _, drive := range []string{"C:", "D:", "E:", "F:", "G:", "H:"} {
+		roots = append(roots,
+			drive+`\Soda Music`,
+			drive+`\汽水音乐`,
+		)
+	}
+	return roots
+}
+
+// firstSodaClientDirIn 在 root 及其一层子目录里找含 bdms.node 的客户端目录。
+func firstSodaClientDirIn(root string) string {
+	candidates := []string{root}
+	if entries, err := os.ReadDir(root); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() {
+				candidates = append(candidates, filepath.Join(root, entry.Name()))
+			}
+		}
+	}
+	for _, candidate := range candidates {
+		if sodaClientDirHasSigner(candidate) {
+			return candidate
+		}
+	}
+	return ""
+}
+
+func sodaClientDirHasSigner(dir string) bool {
+	if _, err := os.Stat(filepath.Join(dir, "SodaMusic.exe")); err != nil {
+		return false
+	}
+	bdms := filepath.Join(dir, "resources", "app.asar.unpacked", "bdms.node")
+	_, err := os.Stat(bdms)
+	return err == nil
 }
 
 func sodaLocalSignerOptions() soda.LocalSignerOptions {

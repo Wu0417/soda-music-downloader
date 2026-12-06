@@ -4,15 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="no-referrer">
-    <title>music-dl - 聚合搜索与解析</title>
+    <title>Soda Music · 多平台音乐搜索与下载</title>
     <link rel="icon" href="{{.Root}}/icon.png" type="image/png">
     
     <link rel="stylesheet" href="{{.Root}}/style.css">
     <link rel="stylesheet" href="{{.Root}}/videogen.css">
+    <link rel="stylesheet" href="{{.Root}}/ios.css">
     
     <link rel="stylesheet" href="{{.Root}}/vendor/aplayer/APlayer.min.css">
     <link rel="stylesheet" href="{{.Root}}/vendor/fontawesome/css/all.min.css">
-    <link rel="stylesheet" href="{{.Root}}/vendor/sakana/sakana.min.css"/>
 </head>
 <body>
 <div id="nav-progress-bar" class="nav-progress-bar" aria-hidden="true"></div>
@@ -74,25 +74,12 @@
 
 <script>
     window.API_ROOT = "{{.Root}}";
-    window.sakanaInstance = null;
-
-    function initSakanaWidget() {
-        if (window.innerWidth > 768) {
-            window.sakanaInstance = new SakanaWidget().mount('#sakana-widget');
-        }
-    }
 </script>
 
 <script src="{{.Root}}/source-selection.js"></script>
 <script src="{{.Root}}/app.js"></script>
 {{template "videogen_modal" .}}
 <script src="{{.Root}}/videogen.js"></script>
-
-<div id="sakana-container" class="sakana-container">
-    <div id="sakana-widget"></div>
-</div>
-
-<script async onload="initSakanaWidget()" src="{{.Root}}/vendor/sakana/sakana.min.js"></script>
 
 </body>
 </html>

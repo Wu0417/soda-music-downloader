@@ -66,21 +66,21 @@
                         <label for="setting-accent-color">
                             主色
                             <span class="color-setting-row">
-                                <input type="color" id="setting-accent-color" value="#10b981" aria-label="自定义主色">
-                                <span class="color-setting-value" id="setting-accent-color-value">#10b981</span>
+                                <input type="color" id="setting-accent-color" value="#007AFF" aria-label="自定义主色">
+                                <span class="color-setting-value" id="setting-accent-color-value">#007AFF</span>
                             </span>
                         </label>
                         <label for="setting-lyric-highlight-color">
                             歌词高亮色
                             <span class="color-setting-row">
-                                <input type="color" id="setting-lyric-highlight-color" value="#10b981" aria-label="自定义歌词高亮色">
-                                <span class="color-setting-value" id="setting-lyric-highlight-color-value">#10b981</span>
+                                <input type="color" id="setting-lyric-highlight-color" value="#007AFF" aria-label="自定义歌词高亮色">
+                                <span class="color-setting-value" id="setting-lyric-highlight-color-value">#007AFF</span>
                             </span>
                         </label>
                     </div>
                     <div class="accent-presets" aria-label="主色预设">
-                        <button type="button" class="accent-preset" data-accent-preset="#10b981" aria-label="翡翠绿" aria-pressed="true" style="--swatch:#10b981"></button>
-                        <button type="button" class="accent-preset" data-accent-preset="#3b82f6" aria-label="海蓝" aria-pressed="false" style="--swatch:#3b82f6"></button>
+                        <button type="button" class="accent-preset" data-accent-preset="#007AFF" aria-label="iOS 蓝" aria-pressed="true" style="--swatch:#007AFF"></button>
+                        <button type="button" class="accent-preset" data-accent-preset="#34c759" aria-label="清新绿" aria-pressed="false" style="--swatch:#34c759"></button>
                         <button type="button" class="accent-preset" data-accent-preset="#8b5cf6" aria-label="紫罗兰" aria-pressed="false" style="--swatch:#8b5cf6"></button>
                         <button type="button" class="accent-preset" data-accent-preset="#f97316" aria-label="暖橙" aria-pressed="false" style="--swatch:#f97316"></button>
                         <button type="button" class="accent-preset" data-accent-preset="#ec4899" aria-label="玫红" aria-pressed="false" style="--swatch:#ec4899"></button>
@@ -469,6 +469,15 @@
                     两者都不可用时才走公开接口（免费整曲，会员曲目为试听片段）。
                 </p>
                 <p class="setting-hint" id="setting-soda-local-signer-state" style="margin-left: 0;"></p>
+                <div class="cookie-item">
+                    <label for="soda-cookie-from-client">汽水 Cookie 自动同步</label>
+                    <button type="button" class="btn-pill btn-pill-switch" id="soda-cookie-from-client" onclick="syncSodaCookieFromClient()">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 从汽水客户端读取 Cookie
+                    </button>
+                    <p class="setting-hint" id="soda-cookie-from-client-state" style="margin-left: 0;">
+                        直接读取本机已登录的汽水客户端登录态，填入上方「汽水」Cookie 框并立即保存；不用再手动去开发者工具里复制。
+                    </p>
+                </div>
                 <div class="cookie-item">
                     <label for="setting-soda-client-dir">汽水音乐安装目录（可选）</label>
                     <input type="text" id="setting-soda-client-dir" placeholder="例如 C:\Users\你\AppData\Local\Programs\Soda Music\3.1.0" autocomplete="off" spellcheck="false">

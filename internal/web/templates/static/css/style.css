@@ -1,5 +1,5 @@
 :root {
-    --primary-color: #10b981;
+    --primary-color: #007AFF;
     --primary-rgb: 16, 185, 129;
     --primary-strong: #059669;
     --primary-strong-rgb: 5, 150, 105;
@@ -18,7 +18,7 @@
     --shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
     --shadow-active: 0 10px 15px -3px rgba(16, 185, 129, 0.2);
     --error-color: #e53e3e;
-    --lyric-highlight-color: #10b981;
+    --lyric-highlight-color: #007AFF;
     --lyric-font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
     --lyric-font-size: 24px;
     
@@ -306,9 +306,6 @@ body.tv-ui .rt-page-num {
     font-size: 14px;
 }
 
-body.tv-ui .sakana-container {
-    display: none !important;
-}
 
 body.tv-ui .playlist-card,
 body.tv-ui .toplist-card,
@@ -2331,7 +2328,7 @@ body.vg-open .aplayer.aplayer-fixed {
 /* 返回顶部按钮 */
 
 
-/* 🌟 Sakana 蒜苗看板娘容器控制 - 移到右侧 */
+/* 播放器悬浮控件 */
 
 .aplayer.aplayer-fixed { z-index: 10000 !important; }
 
@@ -2395,23 +2392,9 @@ body.vg-open .aplayer.aplayer-fixed {
 .aplayer.aplayer-fixed.aplayer-narrow .player-track-actions,
 .aplayer.aplayer-fixed.is-empty .player-track-actions { display: none !important; }
 
-/* 🌟 Sakana 蒜苗看板娘 - 左下角 */
-.sakana-container {
-    position: fixed;
-    bottom: 90px;
-    right: 14px;
-    z-index: 998;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transform-origin: left bottom;
-    transform: scale(0.85);
-}
 
 /* 手机端隐藏 */
-@media (max-width: 768px) {
-    .sakana-container { display: none !important; }
-}
+
 
 .aplayer.aplayer-fixed .playmode-toggle-btn:hover,
 .aplayer.aplayer-fixed .playmode-toggle-btn:focus-visible {

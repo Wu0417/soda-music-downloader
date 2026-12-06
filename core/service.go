@@ -155,7 +155,21 @@ func GetSearchFunc(source string) SearchFunc {
 	case "netease":
 		return netease.New(c).Search
 	case "qq":
-		return qq.New(c).Search
+		client := qq.New(c)
+		return func(keyword string) ([]model.Song, error) {
+			songs, err := client.Search(keyword)
+			if err != nil && qqMusicuBlocked(err) {
+				if fallbackSongs, fallbackErr := searchQQFallback(keyword); fallbackErr == nil && len(fallbackSongs) > 0 {
+					return fallbackSongs, nil
+				}
+			}
+			if err == nil && len(songs) == 0 {
+				if fallbackSongs, fallbackErr := searchQQFallback(keyword); fallbackErr == nil && len(fallbackSongs) > 0 {
+					return fallbackSongs, nil
+				}
+			}
+			return songs, err
+		}
 	case "kugou":
 		return kugou.New(c).Search
 	case "kuwo":
@@ -189,7 +203,16 @@ func GetAlbumSearchFunc(source string) SearchPlaylistFunc {
 	case "netease":
 		return netease.New(c).SearchAlbum
 	case "qq":
-		return qq.New(c).SearchAlbum
+		client := qq.New(c)
+		return func(keyword string) ([]model.Playlist, error) {
+			albums, err := client.SearchAlbum(keyword)
+			if (err != nil && qqMusicuBlocked(err)) || (err == nil && len(albums) == 0) {
+				if fallbackAlbums, fallbackErr := searchQQAlbumFallback(keyword); fallbackErr == nil && len(fallbackAlbums) > 0 {
+					return fallbackAlbums, nil
+				}
+			}
+			return albums, err
+		}
 	case "kugou":
 		return kugou.New(c).SearchAlbum
 	case "kuwo":

@@ -29,8 +29,8 @@ const (
 	DefaultLyricFontFamily          = "system"
 	DefaultLyricFontSize            = 24
 	DefaultThemeMode                = "light"
-	DefaultAccentColor              = "#10b981"
-	DefaultLyricHighlightColor      = "#10b981"
+	DefaultAccentColor              = "#007AFF"
+	DefaultLyricHighlightColor      = "#007AFF"
 	DefaultAudioQuality             = "high"
 	DefaultUpdateRepoURL            = "https://github.com/guohuiyuan/go-music-dl"
 	DefaultGithubProxyURL           = "https://edgeone.gh-proxy.com"

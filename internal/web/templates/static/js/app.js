@@ -87,8 +87,8 @@ const DEFAULT_SHORTCUT_PLAY_PAUSE = "Space";
 const DEFAULT_LYRIC_FONT_FAMILY = "system";
 const DEFAULT_LYRIC_FONT_SIZE = 24;
 const DEFAULT_THEME_MODE = "light";
-const DEFAULT_ACCENT_COLOR = "#10b981";
-const DEFAULT_LYRIC_HIGHLIGHT_COLOR = "#10b981";
+const DEFAULT_ACCENT_COLOR = "#007AFF";
+const DEFAULT_LYRIC_HIGHLIGHT_COLOR = "#007AFF";
 const SYSTEM_THEME_QUERY = window.matchMedia
   ? window.matchMedia("(prefers-color-scheme: dark)")
   : null;
@@ -12377,4 +12377,36 @@ async function removePlaybackQueueTrack(index) {
   syncPlayerTrackControls();
   try { await savePlaybackQueueNow(); }
   catch (error) { reportPlaybackSessionError(error); }
+}
+
+
+async function syncSodaCookieFromClient() {
+  const button = document.getElementById("soda-cookie-from-client");
+  const state = document.getElementById("soda-cookie-from-client-state");
+  const input = document.getElementById("cookie-soda");
+  const setState = (text, isError) => {
+    if (!state) return;
+    state.textContent = text;
+    state.style.color = isError ? "#dc2626" : "";
+  };
+  if (button) button.disabled = true;
+  setState("正在读取本机汽水客户端登录态...");
+  try {
+    const response = await fetch(API_ROOT + "/cookies/soda/from-client", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (handleConfigAuthResponse(response, payload)) return;
+    if (!response.ok) {
+      throw new Error(payload?.error || "读取汽水客户端 Cookie 失败");
+    }
+    if (input && payload?.cookie) input.value = payload.cookie;
+    const expires = payload?.expires ? `，最早到期 ${payload.expires}` : "";
+    setState(`已读取 ${payload?.count || 0} 项 Cookie${expires}，并已保存。`);
+  } catch (error) {
+    setState(error.message || "读取失败：请确认本机已安装并登录汽水音乐客户端", true);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }

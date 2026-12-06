@@ -605,6 +605,9 @@ func StartWithOptions(port string, opts StartOptions) {
 	RoutePrefix = NormalizeBasePath(opts.BasePath)
 	localDownloadAuthBypass.Store(opts.DisableAuth)
 	core.CM.Load()
+	// 启动时静默同步一次本机汽水客户端登录态：仅在尚未配置汽水 Cookie 时生效，
+	// 失败（没装客户端 / 没登录）不打扰用户。
+	go core.AutoSyncSodaCookieFromClient()
 	if !opts.DisableAuth {
 		settings, err := core.GetWebAuthSettings()
 		if err != nil {
@@ -669,6 +672,7 @@ func StartWithOptions(port string, opts StartOptions) {
 	// Static assets embedded at build time.
 	api.GET("/icon.png", func(c *gin.Context) { c.FileFromFS("templates/static/images/icon.png", http.FS(templateFS)) })
 	api.GET("/style.css", func(c *gin.Context) { c.FileFromFS("templates/static/css/style.css", http.FS(templateFS)) })
+	api.GET("/ios.css", func(c *gin.Context) { c.FileFromFS("templates/static/css/ios.css", http.FS(templateFS)) })
 	api.GET("/videogen.css", func(c *gin.Context) { c.FileFromFS("templates/static/css/videogen.css", http.FS(templateFS)) })
 	api.GET("/videogen.js", func(c *gin.Context) { c.FileFromFS("templates/static/js/videogen.js", http.FS(templateFS)) })
 	api.GET("/app.js", func(c *gin.Context) { c.FileFromFS("templates/static/js/app.js", http.FS(templateFS)) })
@@ -698,6 +702,29 @@ func StartWithOptions(port string, opts StartOptions) {
 			return
 		}
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid cookies payload"})
+	})
+
+	// 从本机已安装的汽水音乐客户端读取登录 Cookie 并写入配置（cookie 表 soda 键）。
+	configAPI.POST("/cookies/soda/from-client", func(c *gin.Context) {
+		result, updated, err := core.SyncSodaCookieFromClient(true)
+		if err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, core.ErrSodaClientCookieNotFound) || errors.Is(err, core.ErrSodaClientCookieUnsupported) {
+				status = http.StatusBadRequest
+			}
+			c.JSON(status, gin.H{"error": err.Error()})
+			return
+		}
+		payload := gin.H{
+			"status":  "ok",
+			"updated": updated,
+			"count":   result.Count,
+			"cookie":  result.Cookie,
+		}
+		if !result.ExpiresAt.IsZero() {
+			payload["expires"] = result.ExpiresAt.Local().Format("2006-01-02")
+		}
+		c.JSON(200, payload)
 	})
 
 	api.GET("/settings", func(c *gin.Context) {

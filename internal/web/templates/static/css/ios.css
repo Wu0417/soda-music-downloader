@@ -1,0 +1,580 @@
+/* ============================================================
+   Soda Music · iOS 简洁风皮肤
+   仅视觉层：只覆盖颜色、圆角、间距与质感，不改动任何功能与交互逻辑。
+   加载顺序在所有原样式之后，逐条覆盖。
+   ============================================================ */
+
+:root {
+    --primary-color: #007AFF;
+    --primary-rgb: 0, 122, 255;
+    --primary-strong: #0062CC;
+    --primary-strong-rgb: 0, 98, 204;
+    --primary-deep: #004A99;
+    --primary-deep-rgb: 0, 74, 153;
+    --primary-light: #4DA2FF;
+    --primary-light-rgb: 77, 162, 255;
+    --primary-soft: #E5F0FF;
+    --primary-faint: #F2F7FF;
+    --primary-border: #CCE0FF;
+    --primary-gradient: linear-gradient(180deg, #0A84FF 0%, #007AFF 100%);
+
+    --bg-color: #F2F2F7;
+    --card-bg: #FFFFFF;
+    --text-main: #1C1C1E;
+    --text-sub: #8E8E93;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-active: 0 10px 24px rgba(0, 0, 0, 0.08);
+    --lyric-highlight-color: #007AFF;
+
+    --ios-sep: #E5E5EA;
+    --ios-fill: #EFEFF4;
+    --ios-blue: #007AFF;
+    --ios-radius-card: 18px;
+}
+
+html[data-theme="dark"] {
+    --primary-color: #0A84FF;
+    --primary-rgb: 10, 132, 255;
+    --primary-strong: #409CFF;
+    --primary-strong-rgb: 64, 156, 255;
+    --primary-deep: #7AB8FF;
+    --primary-deep-rgb: 122, 184, 255;
+    --primary-light: #409CFF;
+    --primary-light-rgb: 64, 156, 255;
+    --primary-soft: #0B2545;
+    --primary-faint: #0F1B2D;
+    --primary-border: #1E3A5F;
+    --bg-color: #000000;
+    --card-bg: #1C1C1E;
+    --text-main: #F2F2F7;
+    --text-sub: #8E8E93;
+    --ios-sep: #38383A;
+    --ios-fill: #1C1C1E;
+}
+
+/* ---------- 基础排版 ---------- */
+body {
+    background: var(--bg-color) !important;
+    background-image: none !important;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro SC",
+                 "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif !important;
+    color: var(--text-main);
+    padding: 26px 18px 150px !important;
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -0.01em;
+}
+
+.container { max-width: 780px; }
+
+/* 顶部进度条 */
+.nav-progress-bar { background: var(--ios-blue) !important; height: 2px; }
+
+/* ---------- 主卡片 ---------- */
+.search-box {
+    background: var(--card-bg) !important;
+    border: none !important;
+    border-radius: var(--ios-radius-card) !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.05) !important;
+    backdrop-filter: none !important;
+    padding: 26px 24px 22px !important;
+}
+
+/* ---------- 品牌标题 ---------- */
+.brand-title {
+    text-align: center;
+    margin: 0 0 4px 0 !important;
+    font-size: 30px !important;
+    font-weight: 700 !important;
+    letter-spacing: -1px !important;
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+    -webkit-text-fill-color: var(--text-main) !important;
+    color: var(--text-main) !important;
+    line-height: 1.15;
+}
+.brand-title-link { color: inherit !important; text-decoration: none !important; }
+.brand-note { display: none !important; }
+.brand-text { letter-spacing: -1px; }
+.brand-sub {
+    margin: 0 0 20px 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-sub);
+    letter-spacing: 0;
+}
+
+/* ---------- 搜索类型：iOS 分段控件 ---------- */
+.search-type-switch {
+    display: flex !important;
+    gap: 0 !important;
+    padding: 3px !important;
+    margin: 0 auto 18px !important;
+    max-width: 430px;
+    background: var(--ios-fill) !important;
+    border-radius: 10px !important;
+    flex-wrap: nowrap !important;
+}
+.search-type-switch .type-option {
+    position: relative;
+    flex: 1 1 0;
+    justify-content: center !important;
+    gap: 0 !important;
+    padding: 7px 4px !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    color: var(--text-main) !important;
+    transition: background 0.18s ease, color 0.18s ease;
+    margin: 0 !important;
+}
+.search-type-switch .type-option input {
+    position: absolute !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    pointer-events: none;
+}
+.search-type-switch .type-option input:checked + span {
+    color: #000 !important;
+    font-weight: 600 !important;
+}
+html[data-theme="dark"] .search-type-switch .type-option input:checked + span { color: #fff !important; }
+.search-type-switch .type-option:has(input:checked) {
+    background: var(--card-bg);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+.search-type-switch .type-option:hover { color: var(--text-main) !important; }
+
+/* ---------- 搜索输入：iOS 搜索栏 ---------- */
+.input-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    margin-bottom: 18px !important;
+    background: var(--ios-fill) !important;
+    border-radius: 12px !important;
+    height: 54px;
+    box-sizing: border-box;
+    transition: box-shadow 0.18s ease;
+}
+.input-group:focus-within { box-shadow: 0 0 0 3.5px rgba(var(--primary-rgb), 0.18); }
+.input-group input[type="text"],
+#search-keyword {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 0 14px !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 10px !important;
+    font-size: 16px !important;
+    color: var(--text-main) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+.input-group input::placeholder { color: var(--text-sub) !important; font-weight: 400; }
+.search-btn {
+    width: 42px !important;
+    height: 42px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: var(--ios-blue) !important;
+    color: #fff !important;
+    font-size: 15px !important;
+    box-shadow: none !important;
+    transition: background 0.18s ease, transform 0.12s ease;
+}
+.search-btn:hover:not(:disabled) { background: #0062CC !important; transform: none !important; box-shadow: none !important; }
+.search-btn:active:not(:disabled) { transform: scale(0.94) !important; }
+
+/* ---------- 快捷入口：iOS 胶囊 ---------- */
+.quick-actions { justify-content: center !important; gap: 8px !important; margin-bottom: 4px; }
+.quick-actions .btn-pill,
+.batch-actions .btn-pill {
+    background: var(--ios-fill) !important;
+    color: var(--ios-blue) !important;
+    border: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    padding: 8px 14px !important;
+    border-radius: 999px !important;
+    transform: none !important;
+}
+.quick-actions .btn-pill i, .batch-actions .btn-pill i { color: inherit !important; font-size: 12px; }
+.quick-actions .btn-pill:hover,
+.batch-actions .btn-pill:hover {
+    background: #E4E4E9 !important;
+    transform: none !important;
+    filter: none !important;
+}
+html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !important; }
+
+/* ---------- 搜索源设置 ---------- */
+.source-selector { margin-top: 18px; }
+.source-header { border-bottom: none !important; padding-bottom: 0 !important; margin-bottom: 10px !important; }
+.source-title { font-size: 12px !important; font-weight: 600 !important; color: var(--text-sub) !important; letter-spacing: 0.02em; }
+.ctrl-btn { color: var(--ios-blue) !important; font-size: 12px !important; font-weight: 500 !important; }
+.ctrl-btn:hover { background: var(--ios-fill) !important; color: var(--ios-blue) !important; }
+.source-grid { gap: 8px !important; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)) !important; }
+.source-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--ios-sep) !important;
+    border-radius: 12px !important;
+    box-shadow: none !important;
+    padding: 10px 8px !important;
+    transform: none !important;
+}
+.source-card:hover { border-color: rgba(var(--primary-rgb), 0.5) !important; transform: none !important; }
+.source-name { font-size: 13px !important; font-weight: 600 !important; color: var(--text-main) !important; }
+.source-desc { font-size: 11px !important; color: var(--text-sub) !important; }
+.source-checkbox:checked + .source-card {
+    border: 1px solid var(--ios-blue) !important;
+    background: rgba(var(--primary-rgb), 0.07) !important;
+    box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.16) !important;
+}
+.source-checkbox:checked + .source-card .source-name { color: var(--ios-blue) !important; }
+
+/* ---------- 列表标题栏 ---------- */
+.list-header {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-radius: 0 !important;
+    padding: 4px 2px !important;
+    margin-bottom: 8px !important;
+}
+.list-header .result-count { font-size: 13px !important; font-weight: 600 !important; color: var(--text-sub) !important; }
+.list-header .result-count .count { color: var(--text-main) !important; }
+.page-summary { color: var(--text-sub) !important; }
+
+/* ---------- 歌曲列表：iOS 分组列表 ---------- */
+.result-list {
+    gap: 0 !important;
+    background: var(--card-bg);
+    border-radius: 14px !important;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.result-list > .song-card:last-child { border-bottom: none !important; }
+.song-card {
+    background: var(--card-bg) !important;
+    border: none !important;
+    border-bottom: 1px solid var(--ios-sep) !important;
+    border-left: 3px solid transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 12px 14px !important;
+    transform: none !important;
+    z-index: auto !important;
+}
+.song-card:hover { background: rgba(120, 120, 128, 0.05) !important; box-shadow: none !important; transform: none !important; }
+.song-card.playing-active {
+    background: rgba(var(--primary-rgb), 0.07) !important;
+    border-left-color: var(--ios-blue) !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+.song-card.selected { background: rgba(120, 120, 128, 0.05) !important; }
+.cover-wrapper { width: 50px !important; height: 50px !important; border-radius: 8px !important; margin-right: 12px !important; }
+.song-info h3 { font-size: 15px !important; font-weight: 500 !important; margin-bottom: 4px !important; letter-spacing: -0.01em; }
+.song-title-link:hover { color: var(--ios-blue) !important; border-bottom-color: transparent !important; }
+.artist-line, .meta-link { font-size: 12.5px !important; color: var(--text-sub) !important; }
+.tags { gap: 5px !important; }
+.tag { font-size: 10px !important; padding: 2px 6px !important; border-radius: 5px !important; background: var(--ios-fill) !important; color: var(--text-sub) !important; font-weight: 500 !important; }
+.tag-src { background: rgba(var(--primary-rgb), 0.1) !important; color: var(--ios-blue) !important; }
+.tag-preview { background: #F2E9FF !important; color: #7A3FE4 !important; }
+
+/* 行内圆形按钮 */
+.btn-circle {
+    width: 32px !important;
+    height: 32px !important;
+    border: none !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+    font-size: 13px !important;
+    background: var(--ios-fill) !important;
+    color: var(--ios-blue) !important;
+}
+.btn-circle:hover { transform: none !important; background: #E4E4E9 !important; }
+.btn-play { background: var(--ios-blue) !important; color: #fff !important; }
+.btn-play:hover { background: #0062CC !important; transform: none !important; }
+.btn-play.is-stop { background: #FF3B30 !important; }
+.btn-play.is-stop:hover { background: #D70015 !important; }
+.btn-dl { background: var(--ios-fill) !important; color: var(--ios-blue) !important; border: none !important; }
+.btn-dl:hover { background: #E4E4E9 !important; color: var(--ios-blue) !important; }
+.btn-switch { background: #FFF4E5 !important; color: #C2410C !important; border: none !important; }
+.btn-fav { background: #FFF0F0 !important; color: #FF3B30 !important; border: none !important; }
+.btn-delete-local { background: #FFF0F0 !important; color: #FF3B30 !important; border: none !important; }
+
+/* ---------- 歌单 / 榜单卡片 ---------- */
+.playlist-grid-container { gap: 14px !important; }
+.playlist-card, .toplist-card {
+    background: var(--card-bg) !important;
+    border: none !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}
+.playlist-card:hover, .toplist-card:hover {
+    transform: none !important;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.09) !important;
+    border-color: transparent !important;
+}
+.playlist-meta, .toplist-meta { padding: 10px 12px 12px !important; }
+.playlist-title, .toplist-title { font-size: 13px !important; font-weight: 600 !important; }
+.playlist-author, .playlist-count, .toplist-sub { font-size: 11.5px !important; color: var(--text-sub) !important; }
+
+/* 分类、排行榜 chips */
+.category-chip, .category-source-tab {
+    border-radius: 999px !important;
+    border: 1px solid var(--ios-sep) !important;
+    background: var(--card-bg) !important;
+    color: var(--text-main) !important;
+    box-shadow: none !important;
+}
+.category-chip:hover, .category-source-tab:hover { border-color: var(--ios-blue) !important; color: var(--ios-blue) !important; transform: none !important; }
+.category-chip.is-active, .category-source-tab.is-active {
+    background: var(--ios-blue) !important;
+    border-color: var(--ios-blue) !important;
+    color: #fff !important;
+}
+
+/* ---------- 分页 ---------- */
+.pagination-bar {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    padding: 6px 0 !important;
+    margin-top: 14px !important;
+}
+.pagination-text { color: var(--text-sub) !important; font-weight: 500 !important; font-size: 12.5px !important; }
+.pagination-bar .btn-pill {
+    background: var(--card-bg) !important;
+    color: var(--ios-blue) !important;
+    border: 1px solid var(--ios-sep) !important;
+    box-shadow: none !important;
+    border-radius: 9px !important;
+    font-weight: 500 !important;
+}
+.pagination-bar .btn-pill:disabled { opacity: 0.42 !important; filter: none !important; }
+
+/* ---------- 右侧悬浮工具栏：毛玻璃胶囊 ---------- */
+.right-toolbar {
+    background: rgba(255, 255, 255, 0.72) !important;
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-radius: 999px !important;
+    padding: 6px !important;
+    gap: 2px !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.05) !important;
+}
+html[data-theme="dark"] .right-toolbar { background: rgba(28, 28, 30, 0.72) !important; }
+.rt-btn {
+    width: 34px !important;
+    height: 34px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 50% !important;
+    color: var(--text-sub) !important;
+    font-size: 14px !important;
+}
+.rt-btn:hover { background: rgba(120, 120, 128, 0.12) !important; color: var(--ios-blue) !important; transform: none !important; }
+.rt-btn:active { transform: scale(0.92) !important; }
+.rt-separator { width: 22px !important; height: 0.5px !important; background: var(--ios-sep) !important; }
+.rt-page-num {
+    height: 34px !important;
+    min-width: 34px;
+    border-radius: 50% !important;
+    background: transparent !important;
+    color: var(--text-main) !important;
+    font-weight: 600 !important;
+    font-size: 12.5px !important;
+    display: grid;
+    place-items: center;
+}
+.rt-page-num:hover { background: rgba(120, 120, 128, 0.12) !important; }
+#auth-float-form.auth-login button,
+#auth-float-form.auth-logout button {
+    width: 34px !important;
+    height: 34px !important;
+    background: transparent !important;
+    border: none !important;
+    color: var(--text-sub) !important;
+    font-size: 14px !important;
+}
+#auth-float-form.auth-login button:hover { background: rgba(120, 120, 128, 0.12) !important; color: var(--ios-blue) !important; transform: none !important; }
+
+/* ---------- 批量操作条 ---------- */
+.batch-toolbar {
+    border: 1px solid var(--ios-sep) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+    background: var(--card-bg) !important;
+    padding: 12px 16px !important;
+}
+
+/* ---------- 弹窗 / 设置面板：iOS Sheet ---------- */
+.modal-overlay {
+    background: rgba(0, 0, 0, 0.28) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+}
+.modal {
+    background: var(--card-bg) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.22) !important;
+    padding: 20px !important;
+}
+.modal-header h3 { font-size: 17px !important; font-weight: 600 !important; letter-spacing: -0.2px; }
+.modal-close {
+    width: 28px; height: 28px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: var(--ios-fill);
+    color: var(--text-sub) !important;
+    font-size: 14px !important;
+    transition: background 0.15s ease;
+}
+.modal-close:hover { background: #E4E4E9; color: var(--text-sub) !important; }
+
+/* 设置项列表 */
+.setting-item, .setting-link-row, .audio-quality-source-row, .shortcut-setting-row {
+    border-radius: 12px !important;
+    border-color: var(--ios-sep) !important;
+    background: var(--card-bg) !important;
+}
+.setting-link-row:hover { background: rgba(120, 120, 128, 0.06) !important; }
+.setting-link-chevron { color: #C7C7CC !important; }
+.settings-tab {
+    border-radius: 10px !important;
+    color: var(--text-sub) !important;
+    font-weight: 500 !important;
+}
+.settings-tab.is-active {
+    background: var(--card-bg) !important;
+    color: var(--ios-blue) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* iOS 开关（沿用原结构，只改配色与比例） */
+.setting-switch { background: #E5E5EA !important; }
+.setting-toggle input[type="checkbox"]:checked + .setting-switch { background: #34C759 !important; }
+
+/* 表单控件统一 */
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    border-radius: 10px !important;
+    border: 1px solid var(--ios-sep) !important;
+    background: var(--card-bg) !important;
+    font-size: 15px !important;
+    color: var(--text-main) !important;
+}
+input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:focus {
+    border-color: var(--ios-blue) !important;
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.16) !important;
+    outline: none !important;
+}
+.cookie-item input, .cookie-item select { background: var(--ios-fill) !important; border-color: transparent !important; }
+
+/* 主行动按钮 */
+.btn-save, .auth-submit, .cookie-qr-btn, .btn-pill-primary {
+    background: var(--ios-blue) !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 11px !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+}
+.btn-save:hover, .auth-submit:hover, .btn-pill-primary:hover { background: #0062CC !important; transform: none !important; }
+
+/* 提示 / 空态 */
+.no-results {
+    background: var(--card-bg) !important;
+    border: none !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+    color: var(--text-sub) !important;
+}
+.error-msg {
+    background: rgba(255, 59, 48, 0.08) !important;
+    border: none !important;
+    border-radius: 12px !important;
+    color: #FF3B30 !important;
+}
+
+/* ---------- 底部播放器：iOS 毛玻璃 ---------- */
+.aplayer.aplayer-fixed {
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border-radius: 16px 16px 0 0 !important;
+    box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.06), 0 -12px 34px rgba(0, 0, 0, 0.07) !important;
+}
+html[data-theme="dark"] .aplayer.aplayer-fixed { background: rgba(28, 28, 30, 0.92) !important; }
+.aplayer .aplayer-info .aplayer-music .aplayer-title { font-weight: 600 !important; }
+.aplayer .aplayer-info .aplayer-music .aplayer-author { color: var(--text-sub) !important; }
+.aplayer .aplayer-bar-wrap .aplayer-bar { background: rgba(120, 120, 128, 0.2) !important; height: 3px !important; }
+.aplayer .aplayer-bar-wrap .aplayer-bar .aplayer-loaded { background: rgba(120, 120, 128, 0.3) !important; height: 3px !important; }
+.aplayer .aplayer-bar-wrap .aplayer-bar .aplayer-played { background: var(--ios-blue) !important; height: 3px !important; }
+.aplayer .aplayer-bar-wrap .aplayer-bar .aplayer-thumb { background: var(--ios-blue) !important; width: 10px !important; height: 10px !important; }
+.aplayer .aplayer-icon { fill: var(--text-sub); }
+.aplayer .aplayer-info .aplayer-controller .aplayer-time { color: var(--text-sub) !important; }
+.aplayer.aplayer-fixed .playmode-toggle-btn,
+.aplayer.aplayer-fixed .player-speed-btn {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 0.5px solid rgba(0, 0, 0, 0.08) !important;
+    color: var(--ios-blue) !important;
+    border-radius: 9px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1) !important;
+}
+.aplayer.aplayer-fixed .playmode-toggle-btn:hover,
+.aplayer.aplayer-fixed .player-speed-btn:hover { background: #fff !important; transform: none !important; }
+.aplayer.aplayer-fixed .player-track-action {
+    background: rgba(255, 255, 255, 0.92) !important;
+    border: 0.5px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 8px !important;
+    color: var(--ios-blue) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+}
+.aplayer .aplayer-lrc p { color: var(--ios-blue) !important; }
+
+/* 迷你播放器（左下角收起态） */
+.aplayer.aplayer-fixed.aplayer-narrow { border-radius: 0 16px 0 0 !important; }
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-pic { border-radius: 0 16px 0 0 !important; }
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-body { border-radius: 0 16px 0 0 !important; }
+.aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher { border-radius: 0 16px 16px 0 !important; }
+
+/* ---------- 滚动条 ---------- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+    background: rgba(120, 120, 128, 0.32);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 128, 0.5); background-clip: content-box; }
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 768px) {
+    body { padding: 14px 12px 140px !important; }
+    .search-box { padding: 20px 16px 16px !important; border-radius: 16px !important; }
+    .brand-title { font-size: 25px !important; }
+    .source-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)) !important; }
+    .right-toolbar { right: 8px; }
+}
+/* 源卡片选中态不要浏览器默认焦点黑框 */
+.source-checkbox:focus,
+.source-checkbox:focus-visible,
+.source-checkbox:active + .source-card,
+.source-checkbox:focus-visible + .source-card {
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.18) !important;
+}
