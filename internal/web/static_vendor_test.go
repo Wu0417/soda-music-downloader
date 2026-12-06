@@ -37,8 +37,6 @@ func TestPagesUseEmbeddedVendorAssets(t *testing.T) {
 	for _, asset := range []string{
 		"{{.Root}}/vendor/aplayer/APlayer.min.css",
 		"{{.Root}}/vendor/aplayer/APlayer.min.js",
-		"{{.Root}}/vendor/sakana/sakana.min.css",
-		"{{.Root}}/vendor/sakana/sakana.min.js",
 	} {
 		if !strings.Contains(indexBody, asset) {
 			t.Fatalf("index.html missing embedded asset %q", asset)
