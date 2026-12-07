@@ -1,3 +1,3 @@
 package core
 
-const AppVersion = "1.2.6"
+const AppVersion = "1.2.7"

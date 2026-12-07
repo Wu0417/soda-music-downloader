@@ -3,8 +3,8 @@
 const API_ROOT = window.API_ROOT;
 const WEB_SETTINGS_KEY = "musicdl:web_settings";
 const INSPECT_REQUEST_DELAY_MS = 20;
-const INSPECT_MAX_CONCURRENCY = 50;
-const INSPECT_SOURCE_MAX_CONCURRENCY = 32;
+const INSPECT_MAX_CONCURRENCY = 6;
+const INSPECT_SOURCE_MAX_CONCURRENCY = 6;
 const INSPECT_SOURCE_MIN_CONCURRENCY = 4;
 const INSPECT_RETRY_BASE_DELAY_MS = 1200;
 const INSPECT_RETRY_MAX_DELAY_MS = 30000;
@@ -86,7 +86,11 @@ const GITHUB_PROXY_PRESETS = [
 const DEFAULT_SHORTCUT_PLAY_PAUSE = "Space";
 const DEFAULT_LYRIC_FONT_FAMILY = "system";
 const DEFAULT_LYRIC_FONT_SIZE = 24;
+const DEFAULT_LYRIC_OFFSET_X = 50;
+const DEFAULT_LYRIC_OPACITY = 88;
 const DEFAULT_THEME_MODE = "light";
+const DEFAULT_THEME_PACK = "default";
+const THEME_PACKS = ["default", "nord", "catppuccin-mocha"];
 const DEFAULT_ACCENT_COLOR = "#007AFF";
 const DEFAULT_LYRIC_HIGHLIGHT_COLOR = "#007AFF";
 const SYSTEM_THEME_QUERY = window.matchMedia
@@ -152,6 +156,8 @@ let webSettings = {
   shortcutSeekForward: "",
   lyricFontFamily: DEFAULT_LYRIC_FONT_FAMILY,
   lyricFontSize: DEFAULT_LYRIC_FONT_SIZE,
+  lyricOffsetX: DEFAULT_LYRIC_OFFSET_X,
+  lyricOpacity: DEFAULT_LYRIC_OPACITY,
   themeMode: DEFAULT_THEME_MODE,
   accentColor: DEFAULT_ACCENT_COLOR,
   lyricHighlightColor: DEFAULT_LYRIC_HIGHLIGHT_COLOR,
@@ -160,6 +166,8 @@ let webSettings = {
   startMinimized: false,
   lanControlEnabled: false,
   normalizePlaybackVolume: false,
+  lyricBarOffset: 12,
+  lyricBarAlign: "center",
 };
 
 let appearancePreviewSettings = null;
@@ -212,7 +220,13 @@ function normalizeWebSettings(raw) {
     shortcutSeekForward: "",
     lyricFontFamily: DEFAULT_LYRIC_FONT_FAMILY,
     lyricFontSize: DEFAULT_LYRIC_FONT_SIZE,
+    lyricOffsetX: DEFAULT_LYRIC_OFFSET_X,
+    lyricOpacity: DEFAULT_LYRIC_OPACITY,
+  lyricOpacity: DEFAULT_LYRIC_OPACITY,
+  lyricOffsetX: DEFAULT_LYRIC_OFFSET_X,
+  lyricOpacity: DEFAULT_LYRIC_OPACITY,
     themeMode: DEFAULT_THEME_MODE,
+    themePack: DEFAULT_THEME_PACK,
     accentColor: DEFAULT_ACCENT_COLOR,
     lyricHighlightColor: DEFAULT_LYRIC_HIGHLIGHT_COLOR,
     closeToTray: true,
@@ -220,6 +234,8 @@ function normalizeWebSettings(raw) {
     startMinimized: false,
     lanControlEnabled: false,
     normalizePlaybackVolume: false,
+    lyricBarOffset: 12,
+    lyricBarAlign: "center",
   };
 
   if (!raw || typeof raw !== "object") {
@@ -376,8 +392,15 @@ function normalizeWebSettings(raw) {
   if (Number.isInteger(raw.lyricFontSize)) {
     next.lyricFontSize = Math.max(14, Math.min(48, raw.lyricFontSize));
   }
+  if (Number.isInteger(raw.lyricOffsetX)) {
+    next.lyricOffsetX = Math.max(1, Math.min(100, raw.lyricOffsetX));
+  }
+  if (Number.isInteger(raw.lyricOpacity)) {
+    next.lyricOpacity = Math.max(30, Math.min(100, raw.lyricOpacity));
+  }
   next.themeMode = normalizeThemeMode(raw.themeMode);
-  next.accentColor = normalizeWebColor(
+  next.themePack = normalizeThemePack(raw.themePack);
+  next.accentColor = normalizeAccentColor(
     raw.accentColor,
     DEFAULT_ACCENT_COLOR,
   );
@@ -400,6 +423,12 @@ function normalizeWebSettings(raw) {
   if (typeof raw.normalizePlaybackVolume === "boolean") {
     next.normalizePlaybackVolume = raw.normalizePlaybackVolume;
   }
+  next.uiScale = normalizeUiScale(raw.uiScale);
+  next.showToolbarLabels = raw.showToolbarLabels === true;
+  next.blurBehavior = normalizeBlurBehavior(raw.blurBehavior);
+  next.windowOpacity = normalizeWindowOpacity(raw.windowOpacity);
+  next.lyricBarOffset = normalizeLyricBarOffset(raw.lyricBarOffset);
+  next.lyricBarAlign = normalizeLyricBarAlign(raw.lyricBarAlign);
   return next;
 }
 
@@ -900,8 +929,45 @@ function syncDownloadTargetHint() {
   }
 }
 
+// applySavedSettingsRuntime 在自动保存成功后立刻把「看得见的效果」应用上，
+// 只改动显示状态，不回填任何输入框，所以既即时又不会让光标跳位。
+function applySavedSettingsRuntime() {
+  syncFloatingLyricsSetting();
+  applyLyricAppearance();
+  // 保存成功后把主题/主色/配色主题这些下拉重新对齐到最新设置，
+  // 否则异步响应回来时表单还停在上一次的旧值。
+  syncAppearanceControls(webSettings);
+  window.musicDlBluetoothLyricEnabled = !!webSettings.bluetoothLyric;
+  applyUiWindowSettings(webSettings);
+  applyVideoGenFeatureVisibility();
+  syncWebDAVVisibility();
+  syncSearchFilterControls();
+  syncMediaSession();
+}
 function floatingLyricsEnabled() {
-  return !webSettings.disableFloatingLyrics;
+  // 悬浮歌词浮层已下线，歌词统一由播放器自带的歌词面板显示与滚动。
+  return false;
+}
+
+// 悬浮歌词开关的说明文案随状态变化，开启/关闭都说清楚。
+function syncFloatingLyricHint(checked) {
+  const hint = document.getElementById("setting-floating-lyrics-hint");
+  const toggle = document.getElementById("setting-floating-lyrics");
+  if (!hint) return;
+  const on = typeof checked === "boolean" ? checked : !!toggle?.checked;
+  hint.dataset.state = on ? "on" : "off";
+  hint.textContent = on
+    ? "已开启：播放时显示底部悬浮歌词。位置与字号在「外观与窗口」中独立设置，开关不会改动它们。"
+    : "已关闭：仅隐藏底部悬浮歌词；「外观与窗口」里的位置、字号以及播放器内歌词仍照常生效。";
+}
+
+function bindFloatingLyricHint() {
+  const toggle = document.getElementById("setting-floating-lyrics");
+  if (!toggle) return;
+  syncFloatingLyricHint(toggle.checked);
+  if (toggle.dataset.hintBound === "1") return;
+  toggle.dataset.hintBound = "1";
+  toggle.addEventListener("change", () => syncFloatingLyricHint(toggle.checked));
 }
 
 function syncFloatingLyricsSetting() {
@@ -909,6 +975,8 @@ function syncFloatingLyricsSetting() {
     "floating-lyrics-disabled",
     !floatingLyricsEnabled(),
   );
+  // 位置与字号由 --lyric-bar-offset / 字体设置独立控制，重开时保持原样。
+  applyLyricBarSettings(webSettings);
   if (!window.KaraokeLyrics) return;
   if (!floatingLyricsEnabled()) {
     window.KaraokeLyrics.hide();
@@ -936,9 +1004,7 @@ function syncFloatingLyricsSetting() {
 }
 
 function lyricURLsForPlayback(song) {
-  if (!floatingLyricsEnabled()) {
-    return { line: "", auto: "", download: lyricURLsForSong(song).download };
-  }
+  // 悬浮歌词开关只控制悬浮层是否显示，播放器内歌词照常加载。
   return lyricURLsForSong(song);
 }
 
@@ -1089,6 +1155,18 @@ function normalizeLyricFontSize(value) {
   return Math.max(14, Math.min(48, size));
 }
 
+function normalizeLyricOpacity(value) {
+  const opacity = Number.parseInt(value, 10);
+  if (!Number.isFinite(opacity)) return DEFAULT_LYRIC_OPACITY;
+  return Math.max(30, Math.min(100, opacity));
+}
+
+function normalizeLyricOffsetX(value) {
+  const offset = Number.parseInt(value, 10);
+  if (!Number.isFinite(offset)) return DEFAULT_LYRIC_OFFSET_X;
+  return Math.max(1, Math.min(100, offset));
+}
+
 function normalizeThemeMode(value) {
   const normalized = String(value || "").trim().toLowerCase();
   return ["light", "dark", "system"].includes(normalized)
@@ -1101,6 +1179,35 @@ function normalizeWebColor(value, fallback) {
   return /^#[0-9a-f]{6}$/.test(normalized) ? normalized : fallback;
 }
 
+// 主色会当选中态底色并配白字：过亮（近白）或过暗都要回退，避免白底白字。
+function normalizeAccentColor(value, fallback) {
+  const normalized = normalizeWebColor(value, fallback);
+  if (!/^#[0-9a-f]{6}$/.test(normalized)) return fallback;
+  const channel = (hex) => {
+    const v = parseInt(hex, 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const lum =
+    0.2126 * channel(normalized.slice(1, 3)) +
+    0.7152 * channel(normalized.slice(3, 5)) +
+    0.0722 * channel(normalized.slice(5, 7));
+  return lum > 0.72 || lum < 0.015 ? fallback : normalized;
+}
+
+// 老版 WebView2 不支持 color-mix，主色派生色统一用 hex 计算，避免变量失效后回落到原始主色。
+function mixHexColor(hex, target, weight) {
+  const src = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
+  const mixed = src.map((value, index) =>
+    Math.max(0, Math.min(255, Math.round(value + (target[index] - value) * weight))),
+  );
+  return "#" + mixed.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+
+function normalizeThemePack(value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return THEME_PACKS.includes(normalized) ? normalized : DEFAULT_THEME_PACK;
+}
+
 function resolvedThemeMode() {
   const mode = normalizeThemeMode(webSettings.themeMode);
   if (mode !== "system") return mode;
@@ -1109,7 +1216,7 @@ function resolvedThemeMode() {
 
 function applyThemeAppearance(appearance = webSettings) {
   const root = document.documentElement;
-  const accent = normalizeWebColor(
+  const accent = normalizeAccentColor(
     appearance.accentColor,
     DEFAULT_ACCENT_COLOR,
   );
@@ -1133,36 +1240,35 @@ function applyThemeAppearance(appearance = webSettings) {
 
   root.dataset.theme = theme;
   root.dataset.themeMode = themeMode;
+  root.dataset.themePack = normalizeThemePack(appearance.themePack || webSettings.themePack);
   root.style.colorScheme = theme;
   root.style.setProperty("--primary-color", accent);
   root.style.setProperty("--primary-rgb", rgb.join(", "));
   root.style.setProperty("--primary-strong-rgb", strongRGB.join(", "));
   root.style.setProperty("--primary-deep-rgb", deepRGB.join(", "));
   root.style.setProperty("--primary-light-rgb", lightRGB.join(", "));
-  root.style.setProperty(
-    "--primary-strong",
-    `color-mix(in srgb, ${accent} 82%, #000)`,
-  );
-  root.style.setProperty(
-    "--primary-deep",
-    `color-mix(in srgb, ${accent} 70%, #000)`,
-  );
-  root.style.setProperty(
-    "--primary-light",
-    `color-mix(in srgb, ${accent} 76%, #fff)`,
-  );
-  root.style.setProperty(
-    "--primary-soft",
-    `color-mix(in srgb, ${accent} 18%, #fff)`,
-  );
-  root.style.setProperty(
-    "--primary-faint",
-    `color-mix(in srgb, ${accent} 8%, #fff)`,
-  );
-  root.style.setProperty(
-    "--primary-border",
-    `color-mix(in srgb, ${accent} 34%, #fff)`,
-  );
+  // fill：白字实心底，压暗主色保证 4.5:1；text：深色主题下提亮，避免暗底暗字。
+  const isDarkTheme = theme === "dark";
+  const fill = mixHexColor(accent, [0, 0, 0], 0.18);
+  const strong = isDarkTheme ? mixHexColor(accent, [255, 255, 255], 0.45) : fill;
+  const deep = isDarkTheme ? mixHexColor(accent, [255, 255, 255], 0.3) : mixHexColor(accent, [0, 0, 0], 0.3);
+  const light = mixHexColor(accent, [255, 255, 255], 0.24);
+  const soft = isDarkTheme
+    ? mixHexColor(accent, [0, 0, 0], 0.72)
+    : mixHexColor(accent, [255, 255, 255], 0.84);
+  const faint = isDarkTheme
+    ? mixHexColor(accent, [0, 0, 0], 0.86)
+    : mixHexColor(accent, [255, 255, 255], 0.93);
+  const border = isDarkTheme
+    ? mixHexColor(accent, [0, 0, 0], 0.5)
+    : mixHexColor(accent, [255, 255, 255], 0.62);
+  root.style.setProperty("--primary-strong", strong);
+  root.style.setProperty("--primary-deep", deep);
+  root.style.setProperty("--primary-light", light);
+  root.style.setProperty("--primary-soft", soft);
+  root.style.setProperty("--primary-faint", faint);
+  root.style.setProperty("--primary-border", border);
+  root.style.setProperty("--accent-strong", fill);
   root.style.setProperty(
     "--primary-gradient",
     `linear-gradient(135deg, color-mix(in srgb, ${accent} 72%, #fff) 0%, color-mix(in srgb, ${accent} 88%, #000) 100%)`,
@@ -1183,6 +1289,188 @@ function applyThemeAppearance(appearance = webSettings) {
   });
 }
 
+// 「外观与窗口」：界面缩放、侧栏文字、激走窗口行为与透明度。
+const UI_SCALE_STEPS = [90, 100, 110, 125, 150];
+
+function normalizeUiScale(value) {
+  const numeric = Number.parseInt(value, 10);
+  return UI_SCALE_STEPS.includes(numeric) ? numeric : 100;
+}
+
+function normalizeBlurBehavior(value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return normalized === "pause" ? "pause" : "none";
+}
+
+function normalizeWindowOpacity(value) {
+  const numeric = Number.parseInt(value, 10);
+  if (!Number.isFinite(numeric) || numeric <= 0) return 100;
+  return Math.min(100, Math.max(60, numeric));
+}
+
+function normalizeLyricBarOffset(value) {
+  const numeric = Number.parseInt(value, 10);
+  if (!Number.isFinite(numeric)) return 12;
+  return Math.min(200, Math.max(0, numeric));
+}
+
+function normalizeLyricBarAlign(value) {
+  const normalized = String(value || "").trim().toLowerCase();
+  return ["left", "right"].includes(normalized) ? normalized : "center";
+}
+
+// 悬浮歌词是固定层：高度与左右位置都由设置控制，始终浮在播放条上方。
+function applyLyricBarSettings(settings = webSettings) {
+  const offset = normalizeLyricBarOffset(settings.lyricBarOffset);
+  const align = normalizeLyricBarAlign(settings.lyricBarAlign);
+  const root = document.documentElement;
+  root.style.setProperty("--lyric-bar-offset", `${offset}px`);
+  root.dataset.lyricBarAlign = align;
+  const slider = document.getElementById("setting-lyric-bar-offset");
+  if (slider && slider.value !== String(offset)) slider.value = String(offset);
+  const output = document.getElementById("setting-lyric-bar-offset-value");
+  if (output) output.textContent = `${offset} px`;
+  const select = document.getElementById("setting-lyric-bar-align");
+  if (select && select.value !== align) select.value = align;
+}
+
+function applyUiScale(scale) {
+  const percent = normalizeUiScale(scale);
+  const root = document.documentElement;
+  root.style.zoom = percent === 100 ? "" : String(percent / 100);
+  root.dataset.uiScale = String(percent);
+  const select = document.getElementById("setting-ui-scale");
+  if (select && select.value !== String(percent)) {
+    select.value = String(percent);
+  }
+}
+
+// 侧栏显示文字：给右侧工具栏按钮补一个常驻标签，开关不改变工具栏宽度。
+function syncToolbarLabels(enabled) {
+  document.body.classList.toggle("toolbar-labels", !!enabled);
+  document.querySelectorAll(".right-toolbar .rt-btn").forEach((button) => {
+    if (button.id === "theme-quick-toggle" || button.id === "right-toolbar-toggle") return;
+    if (button.classList.contains("rt-page-num")) return;
+    if (button.querySelector(".rt-label")) return;
+    const text = (button.getAttribute("title") || button.getAttribute("aria-label") || "").trim();
+    if (!text) return;
+    const label = document.createElement("span");
+    label.className = "rt-label";
+    label.textContent = text;
+    button.appendChild(label);
+  });
+}
+
+function syncThemeQuickToggle() {
+  const button = document.getElementById("theme-quick-toggle");
+  if (!button) return;
+  const dark = resolvedThemeMode() === "dark";
+  const icon = button.querySelector("i");
+  if (icon) icon.className = dark ? "fa-solid fa-sun" : "fa-solid fa-moon";
+  const text = dark ? "切换到浅色模式" : "切换到深色模式";
+  button.setAttribute("title", text);
+  button.setAttribute("aria-label", text);
+  button.setAttribute("aria-pressed", String(dark));
+}
+
+function toggleThemeQuick() {
+  const next = resolvedThemeMode() === "dark" ? "light" : "dark";
+  webSettings = normalizeWebSettings({...webSettings, themeMode: next});
+  applyThemeAppearance(webSettings);
+  syncAppearanceControls(webSettings);
+  syncThemeQuickToggle();
+  if (typeof scheduleSettingsAutoSave === "function") {
+    scheduleSettingsAutoSave(true);
+  }
+}
+
+function applyUiWindowSettings(settings = webSettings) {
+  applyUiScale(settings.uiScale);
+  syncToolbarLabels(!!settings.showToolbarLabels);
+  const labelsToggle = document.getElementById("setting-toolbar-labels");
+  if (labelsToggle) labelsToggle.checked = !!settings.showToolbarLabels;
+  const blurSelect = document.getElementById("setting-blur-behavior");
+  if (blurSelect) blurSelect.value = normalizeBlurBehavior(settings.blurBehavior);
+  const opacity = normalizeWindowOpacity(settings.windowOpacity);
+  const opacityInput = document.getElementById("setting-window-opacity");
+  if (opacityInput) opacityInput.value = String(opacity);
+  const opacityValue = document.getElementById("setting-window-opacity-value");
+  if (opacityValue) opacityValue.textContent = opacity + "%";
+  applyLyricBarSettings(settings);
+  syncThemeQuickToggle();
+}
+
+
+function bindUiWindowSettingEvents() {
+  if (document.body.dataset.uiWindowBound === "1") return;
+  document.body.dataset.uiWindowBound = "1";
+
+  document.getElementById("setting-toolbar-labels")?.addEventListener("change", (event) => {
+    syncToolbarLabels(!!event.target.checked);
+  });
+  document.getElementById("setting-ui-scale")?.addEventListener("change", (event) => {
+    applyUiScale(event.target.value);
+  });
+  const lyricOffsetInput = document.getElementById("setting-lyric-bar-offset");
+  if (lyricOffsetInput && lyricOffsetInput.dataset.bound !== "1") {
+    lyricOffsetInput.dataset.bound = "1";
+    lyricOffsetInput.addEventListener("input", () => {
+      const offset = normalizeLyricBarOffset(lyricOffsetInput.value);
+      const output = document.getElementById("setting-lyric-bar-offset-value");
+      if (output) output.textContent = `${offset} px`;
+      webSettings.lyricBarOffset = offset;
+      document.documentElement.style.setProperty("--lyric-bar-offset", `${offset}px`);
+    });
+  }
+  const lyricAlignInput = document.getElementById("setting-lyric-bar-align");
+  if (lyricAlignInput && lyricAlignInput.dataset.bound !== "1") {
+    lyricAlignInput.dataset.bound = "1";
+    lyricAlignInput.addEventListener("change", () => {
+      const align = normalizeLyricBarAlign(lyricAlignInput.value);
+      webSettings.lyricBarAlign = align;
+      document.documentElement.dataset.lyricBarAlign = align;
+    });
+  }
+  document.getElementById("setting-window-opacity")?.addEventListener("input", (event) => {
+    const output = document.getElementById("setting-window-opacity-value");
+    if (output) output.textContent = normalizeWindowOpacity(event.target.value) + "%";
+  });
+
+  window.addEventListener("blur", () => {
+    const behavior = normalizeBlurBehavior(webSettings.blurBehavior);
+    if (behavior === "none") return;
+    try {
+      if (window.ap && typeof window.ap.pause === "function") window.ap.pause();
+    } catch (_error) {}
+
+  });
+  window.addEventListener("focus", () => {
+
+  });
+
+  // Ctrl + = / - / 0 调整界面缩放，和设置页下拉同步。
+  window.addEventListener("keydown", (event) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const target = event.target;
+    if (target && /INPUT|TEXTAREA|SELECT/.test(target.tagName || "")) return;
+    let next = null;
+    if (event.key === "=" || event.key === "+") {
+      const index = UI_SCALE_STEPS.indexOf(normalizeUiScale(webSettings.uiScale));
+      next = UI_SCALE_STEPS[Math.min(UI_SCALE_STEPS.length - 1, index + 1)];
+    } else if (event.key === "-" || event.key === "_") {
+      const index = UI_SCALE_STEPS.indexOf(normalizeUiScale(webSettings.uiScale));
+      next = UI_SCALE_STEPS[Math.max(0, index - 1)];
+    } else if (event.key === "0") {
+      next = 100;
+    }
+    if (next === null) return;
+    event.preventDefault();
+    webSettings = normalizeWebSettings({...webSettings, uiScale: next});
+    applyUiScale(next);
+    if (typeof scheduleSettingsAutoSave === "function") scheduleSettingsAutoSave(true);
+  });
+}
+
 function syncAppearanceControls(appearance = webSettings) {
   const themeInput = document.getElementById("setting-theme-mode");
   const accentInput = document.getElementById("setting-accent-color");
@@ -1194,7 +1482,7 @@ function syncAppearanceControls(appearance = webSettings) {
     "setting-lyric-highlight-color-value",
   );
   const themeMode = normalizeThemeMode(appearance.themeMode);
-  const accent = normalizeWebColor(
+  const accent = normalizeAccentColor(
     appearance.accentColor,
     DEFAULT_ACCENT_COLOR,
   );
@@ -1204,6 +1492,10 @@ function syncAppearanceControls(appearance = webSettings) {
   );
 
   if (themeInput) themeInput.value = themeMode;
+  const packInput = document.getElementById("setting-theme-pack");
+  if (packInput) {
+    packInput.value = normalizeThemePack(appearance.themePack);
+  }
   if (accentInput) accentInput.value = accent;
   if (lyricColorInput) lyricColorInput.value = lyricHighlight;
   if (accentValue) accentValue.textContent = accent;
@@ -1219,7 +1511,8 @@ function syncAppearanceControls(appearance = webSettings) {
 function appearanceSnapshot(settings = webSettings) {
   return {
     themeMode: normalizeThemeMode(settings.themeMode),
-    accentColor: normalizeWebColor(
+    themePack: normalizeThemePack(settings.themePack),
+    accentColor: normalizeAccentColor(
       settings.accentColor,
       DEFAULT_ACCENT_COLOR,
     ),
@@ -1266,11 +1559,18 @@ function bindAppearanceSettingEvents() {
       });
     });
   }
+  const packInput = document.getElementById("setting-theme-pack");
+  if (packInput && packInput.dataset.bound !== "1") {
+    packInput.dataset.bound = "1";
+    packInput.addEventListener("change", () => {
+      updateAppearancePreview({ themePack: normalizeThemePack(packInput.value) });
+    });
+  }
   if (accentInput && accentInput.dataset.bound !== "1") {
     accentInput.dataset.bound = "1";
     accentInput.addEventListener("input", () => {
       updateAppearancePreview({
-        accentColor: normalizeWebColor(
+        accentColor: normalizeAccentColor(
           accentInput.value,
           DEFAULT_ACCENT_COLOR,
         ),
@@ -1292,7 +1592,7 @@ function bindAppearanceSettingEvents() {
     if (button.dataset.bound === "1") return;
     button.dataset.bound = "1";
     button.addEventListener("click", () => {
-      const accent = normalizeWebColor(
+      const accent = normalizeAccentColor(
         button.dataset.accentPreset,
         DEFAULT_ACCENT_COLOR,
       );
@@ -1328,6 +1628,11 @@ function applyLyricAppearance() {
   const size = normalizeLyricFontSize(webSettings.lyricFontSize);
   document.documentElement.style.setProperty("--lyric-font-family", family);
   document.documentElement.style.setProperty("--lyric-font-size", `${size}px`);
+  applyLyricOffset();
+  document.documentElement.style.setProperty(
+    "--lyric-opacity",
+    String(normalizeLyricOpacity(webSettings.lyricOpacity) / 100),
+  );
   applyThemeAppearance();
 }
 
@@ -1350,6 +1655,18 @@ function syncLyricAppearanceControls() {
   if (familyInput) familyInput.value = family;
   if (sizeInput) sizeInput.value = String(size);
   if (sizeValue) sizeValue.textContent = `${size} px`;
+  const offsetInput = document.getElementById("setting-lyric-offset-x");
+  const offsetValue = document.getElementById(
+    "setting-lyric-offset-x-value",
+  );
+  const offset = normalizeLyricOffsetX(webSettings.lyricOffsetX);
+  if (offsetInput) offsetInput.value = String(offset);
+  if (offsetValue) offsetValue.textContent = lyricOffsetLabel(offset);
+  const opacityInput = document.getElementById("setting-lyric-opacity");
+  const opacityValue = document.getElementById("setting-lyric-opacity-value");
+  const opacity = normalizeLyricOpacity(webSettings.lyricOpacity);
+  if (opacityInput) opacityInput.value = String(opacity);
+  if (opacityValue) opacityValue.textContent = `${opacity}%`;
   updateLyricFontPreview(family, size);
   applyLyricAppearance();
 }
@@ -1365,11 +1682,59 @@ function bindLyricFontSettingEvents() {
   sizeInput.dataset.bound = "1";
   const preview = () => {
     const size = normalizeLyricFontSize(sizeInput.value);
+    const family = normalizeLyricFontFamily(familyInput.value);
     if (sizeValue) sizeValue.textContent = `${size} px`;
-    updateLyricFontPreview(familyInput.value, size);
+    updateLyricFontPreview(family, size);
+    document.documentElement.style.setProperty("--lyric-font-size", `${size}px`);
+    document.documentElement.style.setProperty(
+      "--lyric-font-family",
+      lyricFontCSSValue(family),
+    );
   };
   familyInput.addEventListener("change", preview);
   sizeInput.addEventListener("input", preview);
+  const offsetInput = document.getElementById("setting-lyric-offset-x");
+  const offsetValue = document.getElementById(
+    "setting-lyric-offset-x-value",
+  );
+  if (offsetInput && offsetInput.dataset.bound !== "1") {
+    offsetInput.dataset.bound = "1";
+    const applyOffset = () => {
+      const offset = normalizeLyricOffsetX(offsetInput.value);
+      webSettings.lyricOffsetX = offset;
+      if (offsetValue) offsetValue.textContent = lyricOffsetLabel(offset);
+      applyLyricOffset();
+    };
+    offsetInput.addEventListener("input", applyOffset);
+  }
+  const opacityInput = document.getElementById("setting-lyric-opacity");
+  const opacityValue = document.getElementById("setting-lyric-opacity-value");
+  if (opacityInput && opacityInput.dataset.bound !== "1") {
+    opacityInput.dataset.bound = "1";
+    opacityInput.addEventListener("input", () => {
+      const opacity = normalizeLyricOpacity(opacityInput.value);
+      webSettings.lyricOpacity = opacity;
+      if (opacityValue) opacityValue.textContent = `${opacity}%`;
+      document.documentElement.style.setProperty(
+        "--lyric-opacity",
+        String(opacity / 100),
+      );
+    });
+  }
+}
+
+function lyricOffsetLabel(offset) {
+  const value = normalizeLyricOffsetX(offset);
+  if (value === 50) return "50%（居中）";
+  return value < 50 ? `${value}%（偏左）` : `${value}%（偏右）`;
+}
+
+function applyLyricOffset() {
+  const offset = normalizeLyricOffsetX(webSettings.lyricOffsetX);
+  document.documentElement.style.setProperty(
+    "--lyric-offset-x",
+    String(offset),
+  );
 }
 
 const PLAYBACK_SHORTCUT_FIELDS = Object.freeze([
@@ -1502,6 +1867,8 @@ function applyWebSettings(settings) {
   webSettings = normalizeWebSettings(settings);
   appearancePreviewSettings = null;
   persistWebSettingsCache();
+  applyUiWindowSettings(webSettings);
+  bindUiWindowSettingEvents();
 
   const embedToggle = document.getElementById("setting-embed-download");
   if (embedToggle) {
@@ -1602,6 +1969,7 @@ function applyWebSettings(settings) {
   if (floatingLyricsToggle) {
     floatingLyricsToggle.checked = !webSettings.disableFloatingLyrics;
   }
+  bindFloatingLyricHint();
   const bluetoothLyricToggle = document.getElementById(
     "setting-bluetooth-lyric",
   );
@@ -1638,6 +2006,8 @@ function applyWebSettings(settings) {
       webSettings.cliPageSize || DEFAULT_CLI_PAGE_SIZE,
     );
   }
+
+  bindAutoCheckUpdateEvent();
 
   const autoSwitchInvalidSourcesToggle = document.getElementById(
     "setting-auto-switch-invalid-sources",
@@ -1815,7 +2185,13 @@ function syncDesktopAndLanSettingsUI() {
   if (section) {
     section.style.display = info?.desktopMode ? "block" : "none";
   }
-  if (winGroup) {
+  const appearanceDesktopGroup = document.getElementById(
+    "appearance-window-desktop-group",
+  );
+  if (appearanceDesktopGroup) {
+    appearanceDesktopGroup.style.display =
+      info?.desktopMode && info?.platform === "windows" ? "block" : "none";
+  }  if (winGroup) {
     winGroup.style.display =
       info?.desktopMode && info?.platform === "windows" ? "block" : "none";
   }
@@ -3001,6 +3377,13 @@ function syncRightToolbar(nextDoc, currentContainer) {
   initializeRightToolbar();
   bindAuthFloat();
   refreshAuthFloat();
+  // 工具栏被整体替换后，重新补上「侧栏显示文字」的标签与主题按钮状态。
+  if (typeof syncToolbarLabels === "function") {
+    syncToolbarLabels(!!webSettings.showToolbarLabels);
+  }
+  if (typeof syncThemeQuickToggle === "function") {
+    syncThemeQuickToggle();
+  }
 }
 
 const RIGHT_TOOLBAR_STORAGE_KEY = "musicdl:rightToolbar";
@@ -4665,8 +5048,8 @@ function renderLocalMusicPageCardBase(track, options = {}) {
                 </button>`
     : "";
   const coverHTML = cover
-    ? `<img src="${escapeHTML(cover)}" alt="${escapeHTML(song.name)}" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/150?text=Music'">`
-    : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:24px;">♪</div><img src="https://via.placeholder.com/150?text=Music" style="display:none;">`;
+    ? `<img src="${escapeHTML(cover)}" alt="${escapeHTML(song.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Crect width=%22120%22 height=%22120%22 rx=%2216%22 fill=%22%23eef2f5%22/%3E%3Ccircle cx=%2260%22 cy=%2260%22 r=%2234%22 fill=%22none%22 stroke=%22%23cbd5e1%22 stroke-width=%222%22/%3E%3Ccircle cx=%2260%22 cy=%2260%22 r=%2211%22 fill=%22%2310b981%22/%3E%3C/svg%3E'">`
+    : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:24px;">♪</div>`;
 
   const lyricButton =
     song.extra && song.extra.lyric
@@ -6427,18 +6810,23 @@ async function maybeAutoCheckUpdate() {
   if (payload && payload.update_available) showUpdateBanner(payload);
 }
 
+let updateRequestPromise = null;
 async function fetchCachedUpdate() {
-  try {
-    const response = await fetch(`${API_ROOT}/app_update/latest`, {
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) return null;
-    const payload = await response.json().catch(() => null);
-    if (!payload || !payload.ready) return null;
-    return payload;
-  } catch (_) {
-    return null;
-  }
+  if (updateRequestPromise) return updateRequestPromise;
+  updateRequestPromise = (async () => {
+    try {
+      const response = await fetch(`${API_ROOT}/app_update/latest`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return null;
+      const payload = await response.json().catch(() => null);
+      if (!payload || !payload.ready) return null;
+      return payload;
+    } catch (_) {
+      return null;
+    }
+  })();
+  return updateRequestPromise;
 }
 
 function updateDismissedVersion() {
@@ -7164,7 +7552,7 @@ function playPlaybackHistoryItem(index) {
     cover: song.cover,
     lrc: lyricURLs.line,
     raw_lrc: lyricURLs.auto,
-    theme: normalizeWebColor(webSettings.accentColor, DEFAULT_ACCENT_COLOR),
+    theme: normalizeAccentColor(webSettings.accentColor, DEFAULT_ACCENT_COLOR),
     custom_id: song.id,
     source: song.source,
     duration: song.duration,
@@ -7376,10 +7764,14 @@ function setSystemConfigLoading(loading, loadingText = "正在加载设置...") 
   if (modal) {
     modal.setAttribute("aria-busy", String(loading));
   }
+  if (loading) {
+    setSettingsAutosaveStatus(loadingText || "正在加载设置…", "saving");
+  } else if (!settingsAutoSaveSignature) {
+    setSettingsAutosaveStatus("改动会自动保存", "idle");
+  }
   if (!saveButton) return;
   saveButton.disabled = loading;
   saveButton.setAttribute("aria-busy", String(loading));
-  saveButton.textContent = loading ? loadingText : "保存设置";
 }
 
 function syncSavedCookieBaselines(cookies = {}) {
@@ -7432,7 +7824,9 @@ async function openSystemConfig(initialTab = "general") {
   beginAppearancePreview(webSettings);
   bindSettingsTabs();
   setSettingsTab(initialTab);
-  setSystemConfigLoading(true);
+  bindSettingsAutoSave();
+  settingsAutoSaveSignature = settingsFormSignature();
+  setSettingsAutosaveStatus("同步中…", "saving");
 
   try {
     const [cookiesResponse, settingsResponse] = await Promise.all([
@@ -7456,6 +7850,7 @@ async function openSystemConfig(initialTab = "general") {
     beginAppearancePreview(webSettings);
     syncSavedCookieBaselines(cookies || {});
     bindSettingsTabs();
+    settingsAutoSaveSignature = settingsFormSignature();
     setAuthFloatLoggedIn(true);
   } catch (error) {
     if (
@@ -7469,7 +7864,7 @@ async function openSystemConfig(initialTab = "general") {
   } finally {
     if (requestSequence === systemConfigLoadSequence) {
       systemConfigLoadController = null;
-      setSystemConfigLoading(false);
+      setSettingsAutosaveStatus("改动会自动保存", "saved");
     }
   }
 }
@@ -7478,7 +7873,175 @@ function openCookieModal() {
   openSystemConfig();
 }
 
-async function saveCookies() {
+// 文本类输入（目录、Cookie、URL）打字时等手停下来；开关/下拉/滑块立即生效。
+const SETTINGS_AUTOSAVE_TYPING_DELAY = 250;
+let settingsAutoSaveTimer = null;
+let settingsAutoSaveRunning = false;
+let settingsAutoSaveQueued = false;
+let settingsAutoSaveSignature = "";
+let settingsAutosaveBound = false;
+
+const SETTINGS_AUTOSAVE_ICONS = {
+  idle: "circle-check",
+  saving: "spinner",
+  saved: "circle-check",
+  error: "triangle-exclamation",
+};
+
+function setSettingsAutosaveStatus(text, state = "idle") {
+  const node = document.getElementById("settings-autosave-status");
+  if (!node) return;
+  if (node.dataset.state !== state || !node.firstElementChild) {
+    node.replaceChildren();
+    const icon = document.createElement("i");
+    icon.className =
+      "fa-solid fa-" + (SETTINGS_AUTOSAVE_ICONS[state] || "circle-check");
+    if (state === "saving") icon.classList.add("fa-spin");
+    icon.setAttribute("aria-hidden", "true");
+    node.append(icon);
+  }
+  const label = node.querySelector("span");
+  if (label) {
+    label.textContent = text;
+  } else {
+    const span = document.createElement("span");
+    span.textContent = text;
+    node.append(span);
+  }
+  node.dataset.state = state;
+}
+
+function settingsFormSignature() {
+  const modal = document.getElementById("cookieModal");
+  if (!modal) return "";
+  const parts = [];
+  modal.querySelectorAll("input[id], select[id], textarea[id]").forEach((el) => {
+    if (el.type === "checkbox") {
+      parts.push(el.id + ":" + (el.checked ? 1 : 0));
+      return;
+    }
+    if (el.type === "radio") {
+      if (el.checked) parts.push(el.id + ":1");
+      return;
+    }
+    parts.push(el.id + ":" + String(el.value ?? ""));
+  });
+  return parts.join("|");
+}
+
+function cookieInputsDirty() {
+  let dirty = false;
+  document.querySelectorAll('input[id^="cookie-"]').forEach((input) => {
+    if (input.dataset.savedCookie === undefined) return;
+    if (String(input.value ?? "") !== String(input.dataset.savedCookie ?? "")) {
+      dirty = true;
+    }
+  });
+  return dirty;
+}
+
+function isTypingField(target) {
+  const tag = String(target?.tagName || "").toUpperCase();
+  if (tag === "TEXTAREA") return true;
+  if (tag !== "INPUT") return false;
+  const type = String(target.type || "text").toLowerCase();
+  return ["text", "search", "url", "email", "number", "tel", "password"].includes(
+    type,
+  );
+}
+
+// scheduleSettingsAutoSave 开关类改动立即落地，打字类改动等 350ms 手停。
+function scheduleSettingsAutoSave(immediate = false) {
+  setSettingsAutosaveStatus("正在保存…", "saving");
+  if (settingsAutoSaveTimer) clearTimeout(settingsAutoSaveTimer);
+  if (immediate) {
+    settingsAutoSaveTimer = null;
+    runSettingsAutoSave();
+    return;
+  }
+  settingsAutoSaveTimer = setTimeout(() => {
+    settingsAutoSaveTimer = null;
+    runSettingsAutoSave();
+  }, SETTINGS_AUTOSAVE_TYPING_DELAY);
+}
+
+async function runSettingsAutoSave() {
+  const signature = settingsFormSignature();
+  if (signature === settingsAutoSaveSignature) {
+    setSettingsAutosaveStatus("已保存", "saved");
+    return;
+  }
+  if (settingsAutoSaveRunning) {
+    // 上一笔还在飞，只记最新状态，等它回来再一次性提交。
+    settingsAutoSaveQueued = true;
+    setSettingsAutosaveStatus("已保存", "saved");
+    return;
+  }
+  settingsAutoSaveRunning = true;
+  // 先给结果，再后台落地：界面零等待，只有真慢或失败时才改文案。
+  setSettingsAutosaveStatus("已保存", "saved");
+  let slowTimer = setTimeout(() => {
+    if (settingsAutoSaveRunning) setSettingsAutosaveStatus("同步中…", "saving");
+  }, 700);
+  try {
+    let result = await saveCookies({ silent: true });
+    for (let attempt = 1; attempt <= 2 && result === "failed"; attempt++) {
+      setSettingsAutosaveStatus("重试中…", "saving");
+      await new Promise((resolve) =>
+        setTimeout(resolve, attempt === 1 ? 600 : 1800),
+      );
+      result = await saveCookies({ silent: true });
+    }
+    if (result === "saved") {
+      settingsAutoSaveSignature = signature;
+      setSettingsAutosaveStatus("已保存", "saved");
+    } else if (result === "login") {
+      setSettingsAutosaveStatus("需登录后才能保存", "error");
+    } else {
+      setSettingsAutosaveStatus("保存失败，改动后自动重试", "error");
+    }
+  } finally {
+    clearTimeout(slowTimer);
+    slowTimer = null;
+    settingsAutoSaveRunning = false;
+    if (settingsAutoSaveQueued) {
+      settingsAutoSaveQueued = false;
+      if (settingsFormSignature() !== settingsAutoSaveSignature) {
+        runSettingsAutoSave();
+      }
+    }
+  }
+}
+
+function bindSettingsAutoSave() {
+  const modal = document.getElementById("cookieModal");
+  if (!modal || settingsAutosaveBound) return;
+  settingsAutosaveBound = true;
+  const handle = (immediatePreferred) => (event) => {
+    const target = event.target;
+    if (!target || target.id === "settings-autosave-status") return;
+    if (target.tagName === "BUTTON") return;
+    if (!target.id && !target.closest("label")) return;
+    scheduleSettingsAutoSave(immediatePreferred && !isTypingField(target));
+  };
+  // change：开关、下拉、单选框一改就存；input：只有打字类才需要防抖。
+  modal.addEventListener("change", handle(true), true);
+  modal.addEventListener("input", handle(false), true);
+  modal.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Enter" && event.target?.tagName === "INPUT") {
+        event.preventDefault();
+        event.target.blur();
+      }
+    },
+    true,
+  );
+}
+
+// saveCookies 返回 "saved" / "login" / "failed"，自动保存靠它判断结果。
+async function saveCookies(options = {}) {
+  const silent = options.silent === true;
   const webPageSizeInput = document.getElementById("setting-web-page-size");
   const cliPageSizeInput = document.getElementById("setting-cli-page-size");
   const previousSearchFilters = {
@@ -7528,7 +8091,9 @@ async function saveCookies() {
         cliPageSizeInput?.value,
         DEFAULT_CLI_PAGE_SIZE,
       ),
-      autoCheckUpdate: webSettings.autoCheckUpdate,
+      autoCheckUpdate: document.getElementById("setting-auto-check-update")
+    ? !!document.getElementById("setting-auto-check-update").checked
+    : webSettings.autoCheckUpdate,
       autoSwitchInvalidSources: !!document.getElementById(
         "setting-auto-switch-invalid-sources",
       )?.checked,
@@ -7569,11 +8134,20 @@ async function saveCookies() {
       ),
       lyricFontSize: normalizeLyricFontSize(
         document.getElementById("setting-lyric-font-size")?.value,
+      ),      lyricOffsetX: normalizeLyricOffsetX(
+        document.getElementById("setting-lyric-offset-x")?.value ??
+          webSettings.lyricOffsetX,
+      ),      lyricOpacity: normalizeLyricOpacity(
+        document.getElementById("setting-lyric-opacity")?.value ??
+          webSettings.lyricOpacity,
       ),
       themeMode: normalizeThemeMode(
         document.getElementById("setting-theme-mode")?.value,
       ),
-      accentColor: normalizeWebColor(
+      themePack: normalizeThemePack(
+        document.getElementById("setting-theme-pack")?.value,
+      ),
+      accentColor: normalizeAccentColor(
         document.getElementById("setting-accent-color")?.value,
         DEFAULT_ACCENT_COLOR,
       ),
@@ -7598,22 +8172,56 @@ async function saveCookies() {
       )
         ? !!document.getElementById("setting-normalize-playback-volume").checked
         : webSettings.normalizePlaybackVolume,
+      uiScale: normalizeUiScale(
+        document.getElementById("setting-ui-scale")?.value,
+      ),
+      showToolbarLabels: !!document.getElementById("setting-toolbar-labels")
+        ?.checked,
+      blurBehavior: normalizeBlurBehavior(
+        document.getElementById("setting-blur-behavior")?.value,
+      ),
+      windowOpacity: normalizeWindowOpacity(
+        document.getElementById("setting-window-opacity")?.value,
+      ),
+      lyricBarOffset: normalizeLyricBarOffset(
+        document.getElementById("setting-lyric-bar-offset")?.value,
+      ),
+      lyricBarAlign: normalizeLyricBarAlign(
+        document.getElementById("setting-lyric-bar-align")?.value,
+      ),
     });
   } catch (error) {
+    setSettingsAutosaveStatus(error.message || "设置无效", "error");
     setShortcutCaptureStatus(error.message, true);
-    alert(error.message || "快捷键设置无效");
-    return;
+    if (!silent) alert(error.message || "快捷键设置无效");
+    return "failed";
   }
 
   const data = {};
   document.querySelectorAll('input[id^="cookie-"]').forEach((input) => {
     data[input.id.replace("cookie-", "")] = input.value;
   });
+  const cookiesDirty = cookieInputsDirty();
   const changedCookieSources = changedCookieAudioQualitySources(data);
 
-  setSystemConfigLoading(true, "正在探测可用音质...");
+  // 自动保存时保留焦点与光标，避免回填把光标顶回去。
+  const activeElement = silent ? document.activeElement : null;
+  const activeId = activeElement?.id || "";
+  let caret = null;
   try {
-    const [cookiesResponse, settingsResponse] = await (async () => {
+    caret = activeElement?.selectionStart ?? null;
+  } catch (_error) {
+    caret = null;
+  }
+
+  if (!silent) {
+    setSystemConfigLoading(true, cookiesDirty ? "正在探测可用音质..." : "正在保存...");
+  } else {
+    setSettingsAutosaveStatus("正在保存…", "saving");
+  }
+
+  try {
+    if (cookiesDirty) {
       const cookiesResponse = await fetch(API_ROOT + "/cookies", {
         method: "POST",
         headers: {
@@ -7624,12 +8232,13 @@ async function saveCookies() {
       });
       const cookiesPayload = await cookiesResponse.json().catch(() => null);
       if (handleConfigAuthResponse(cookiesResponse, cookiesPayload)) {
-        return [cookiesResponse, null];
+        return "login";
       }
       if (!cookiesResponse.ok) {
         throw new Error(cookiesPayload?.error || "保存 Cookie 失败，请稍后重试");
       }
 
+      // 只有 Cookie 变了才重探各平台可用音质，普通开关改动不付这个成本。
       const qualityResponse = await fetch(API_ROOT + "/settings", {
         headers: {Accept: "application/json"},
       });
@@ -7643,34 +8252,62 @@ async function saveCookies() {
           nextSettings.audioQualityDefaults,
           changedCookieSources,
         );
-      nextSettings.audioQualityDefaults = populateAudioQualityDefaults(
-        nextSettings.audioQualityDefaults,
-      );
-      nextSettings = normalizeWebSettings(nextSettings);
-
-      const settingsResponse = await fetch(API_ROOT + "/settings", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify(nextSettings),
-      });
-      return [cookiesResponse, settingsResponse];
-    })();
-    const cookiesPayload = await cookiesResponse.json().catch(() => null);
-    const savedSettings = await settingsResponse.json().catch(() => null);
-    if (
-      handleConfigAuthResponse(cookiesResponse, cookiesPayload) ||
-      handleConfigAuthResponse(settingsResponse, savedSettings)
-    )
-      return;
-    if (!cookiesResponse.ok || !settingsResponse.ok) {
-      throw new Error(
-        savedSettings?.error || cookiesPayload?.error || "保存失败，请稍后重试",
-      );
     }
-    applyWebSettings(savedSettings || nextSettings);
+
+    nextSettings.audioQualityDefaults = populateAudioQualityDefaults(
+      nextSettings.audioQualityDefaults,
+    );
+    nextSettings = normalizeWebSettings(nextSettings);
+
+    // 本地先落地：界面与缓存立刻生效，网络只负责持久化。
+    if (silent) {
+      webSettings = nextSettings;
+      persistWebSettingsCache();
+    }
+
+    const settingsResponse = await fetch(API_ROOT + "/settings", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(nextSettings),
+    });
+    const savedSettings = await settingsResponse.json().catch(() => null);
+    if (handleConfigAuthResponse(settingsResponse, savedSettings)) return "login";
+    if (!settingsResponse.ok) {
+      throw new Error(savedSettings?.error || "保存失败，请稍后重试");
+    }
+
+    const savedNormalized = normalizeWebSettings(savedSettings || nextSettings);
+    // 服务端回显偶尔还是上一次的值（缓存/并发写），配色主题以本次提交为准，
+    // 免得刚选好的皮肤被旧值顶回默认。
+    if (nextSettings && nextSettings.themePack) {
+      savedNormalized.themePack = normalizeThemePack(nextSettings.themePack);
+    }
+    if (silent) {
+      // 自动保存只更新内存与缓存，绝不回填表单：
+      // 否则用户正在输入的值会被服务端规范化结果顶掉，光标也会跳位。
+      webSettings = savedNormalized;
+      persistWebSettingsCache();
+      applySavedSettingsRuntime();
+    } else {
+      applyWebSettings(savedNormalized);
+    }
+    if (activeId) {
+      const again = document.getElementById(activeId);
+      if (again && document.activeElement !== again) {
+        again.focus({preventScroll: true});
+        if (caret !== null && typeof again.setSelectionRange === "function") {
+          try {
+            again.setSelectionRange(caret, caret);
+          } catch (_error) {
+            /* 非文本控件忽略 */
+          }
+        }
+      }
+    }
+
     const filtersChanged =
       previousSearchFilters.filterVersionKeywords !==
         webSettings.filterVersionKeywords ||
@@ -7682,7 +8319,8 @@ async function saveCookies() {
       await refreshCurrentPageContent({ scroll: false });
     }
     setAuthFloatLoggedIn(true);
-    syncSavedCookieBaselines(data);
+    if (cookiesDirty) syncSavedCookieBaselines(data);
+
     const upgradedSourceLabels = changedCookieSources
       .filter(
         (source) =>
@@ -7690,25 +8328,32 @@ async function saveCookies() {
           audioQualityOptions[source]?.length,
       )
       .map((source) => AUDIO_QUALITY_SOURCE_LABELS[source] || source);
-    showToast(
-      "设置已保存",
-      upgradedSourceLabels.length
-        ? `已将 ${upgradedSourceLabels.join("、")} 的默认音质切换为当前可用最高档位。`
-        : "Cookie 与设置已保存。",
-      "success",
-      5000,
-    );
+    if (!silent) {
+      showToast(
+        "设置已保存",
+        upgradedSourceLabels.length
+          ? `已将 ${upgradedSourceLabels.join("、")} 的默认音质切换为当前可用最高档位。`
+          : "Cookie 与设置已保存。",
+        "success",
+        5000,
+      );
+    }
+    return "saved";
   } catch (error) {
-    showToast(
-      "保存失败",
-      error.message || "保存失败，请稍后重试",
-      "error",
-      6000,
-    );
+    if (!silent) {
+      showToast(
+        "保存失败",
+        error.message || "保存失败，请稍后重试",
+        "error",
+        6000,
+      );
+    }
+    return "failed";
   } finally {
-    setSystemConfigLoading(false);
+    if (!silent) setSystemConfigLoading(false);
   }
 }
+
 
 window.addEventListener("scroll", () => {
   const topBtn = document.getElementById("back-to-top");
@@ -8467,10 +9112,11 @@ const KaraokeLyrics = (() => {
       container.innerHTML = '<div class="karaoke-lyrics-body"></div>';
       body = container.querySelector(".karaoke-lyrics-body");
     }
-    if (container.parentElement !== host) {
-      host.appendChild(container);
+    // 挂在 body 上，避免被播放器/歌词容器裁剪或被播放条盖住。
+    if (container.parentElement !== document.body) {
+      document.body.appendChild(container);
     }
-    container.dataset.fallback = host === document.body ? "true" : "false";
+    container.dataset.fallback = "true";
     return container;
   }
 
@@ -8670,7 +9316,8 @@ const KaraokeLyrics = (() => {
     activeIndex = -1;
     body.innerHTML = groups.map(renderGroup).join("");
     visible = groups.length > 0;
-    container.hidden = !visible;
+    // 先隐藏：等 update() 定位到具体一句再显示，避免列表上方浮出一条空白磨砂。
+    container.hidden = true;
     document.body.classList.toggle("karaoke-lyrics-active", visible);
     startLoop();
   }
@@ -8740,21 +9387,44 @@ const KaraokeLyrics = (() => {
       if (ms >= groups[i].start) nextIndex = i;
       else break;
     }
-    if (nextIndex < 0) return;
+    if (nextIndex < 0) {
+      container.hidden = true;
+      return;
+    }
 
     const active = body.querySelector(
       `.karaoke-group[data-index="${nextIndex}"]`,
     );
     if (!active) return;
+    container.hidden = false;
     if (nextIndex !== activeIndex) {
-      body
-        .querySelectorAll(".karaoke-group.active")
-        .forEach((el) => el.classList.remove("active"));
-      active.classList.add("active");
-      const targetTop =
-        active.offsetTop -
-        Math.max(0, (body.clientHeight - active.clientHeight) / 2);
-      body.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+      // 三行视图：上一句 + 这一句 + 下一句，切换时整体向上一行滑动
+      const oldActive = body.querySelector(".karaoke-group.active");
+      const shift = oldActive ? oldActive.offsetHeight : 0;
+      body.querySelectorAll(".karaoke-group").forEach((el) => {
+        el.classList.remove("active", "karaoke-prev", "karaoke-next", "karaoke-visible", "leaving");
+      });
+      active.classList.add("active", "karaoke-visible");
+      const prevLine = body.querySelector(
+        `.karaoke-group[data-index="${nextIndex - 1}"]`,
+      );
+      const nextLine = body.querySelector(
+        `.karaoke-group[data-index="${nextIndex + 1}"]`,
+      );
+      if (prevLine) prevLine.classList.add("karaoke-prev", "karaoke-visible");
+      if (nextLine) nextLine.classList.add("karaoke-next", "karaoke-visible");
+
+      if (shift > 0 && !container.hidden) {
+        body.style.transition = "none";
+        body.style.transform = `translateY(${shift}px)`;
+        requestAnimationFrame(() => {
+          body.style.transition =
+            "transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1)";
+          body.style.transform = "translateY(0)";
+        });
+      } else {
+        body.style.transform = "translateY(0)";
+      }
       activeIndex = nextIndex;
       // 只缓存当前这一句的字节点，逐帧时不必再扫描整页歌词。
       activeWords = Array.from(active.querySelectorAll(".karaoke-word")).map(
@@ -9506,6 +10176,25 @@ syncPlaybackVolumeNormalizer();
 
 let lastTaskbarPlaybackState = "";
 
+// 以 <audio> 的实际播放地址为准定位队列项：APlayer 切歌瞬间 list.index 可能已经变了、
+// 但声音还是上一首，只有 src 能真实反映正在播放的是哪一条。
+function resolveCurrentQueueAudio() {
+  const audios = ap?.list?.audios;
+  if (!Array.isArray(audios) || !audios.length) return null;
+  const media = ap?.audio;
+  const src = String(media?.currentSrc || media?.src || "");
+  if (src && !src.startsWith("blob:")) {
+    const matched = audios.find(
+      (item) => item && item.url && (item.url === src || src.endsWith(item.url)),
+    );
+    if (matched) return matched;
+  }
+  const index = ap?.list?.index;
+  return typeof index === "number" && index >= 0
+    ? audios[index] || null
+    : null;
+}
+
 function currentPlayerActionSong(audio = getCurrentAPlayerAudio()) {
   if (!audio) return null;
   const playbackSource = String(audio.source || "").trim();
@@ -9558,13 +10247,48 @@ function ensurePlayerTrackActions(player) {
 
   const download = document.createElement("a");
   download.className = "player-track-action player-track-download btn-download";
-  download.target = "_blank";
-  download.rel = "noopener";
+  download.setAttribute("role", "button");
   download.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i>';
+  // 点击瞬间重新解析正在播放的歌曲，再生成下载地址，避免点到上一首。
   download.addEventListener("click", (event) => {
-    if (download.getAttribute("aria-disabled") !== "true") return;
     event.preventDefault();
     event.stopPropagation();
+    const song = currentPlayerActionSong(resolveCurrentQueueAudio());
+    if (!song) {
+      showToast("没有可下载的歌曲", "请先播放一首在线歌曲再点下载。", "info", 2600);
+      return;
+    }
+    const url = buildDownloadURL(
+      song.id,
+      song.source,
+      song.name,
+      song.artist,
+      song.album,
+      song.cover,
+      serializeSongExtra(song.extra),
+    );
+    // 和下载管理里的“下载队列”走同一条指令：加入队列，由服务端排队下载。
+    download.disabled = true;
+    enqueueDownloadURLs([url])
+      .then(() => {
+        showToast(
+          "已加入下载队列",
+          `《${song.name || "当前歌曲"}》已加入下载队列，可在下载管理中查看进度。`,
+          "success",
+          2400,
+        );
+      })
+      .catch((error) => {
+        showToast(
+          "加入下载队列失败",
+          (error && error.message) || "请稍后再试",
+          "error",
+          2800,
+        );
+      })
+      .finally(() => {
+        download.disabled = false;
+      });
   });
 
   actions.append(favorite, download);
@@ -9576,7 +10300,7 @@ function syncPlayerTrackActions(player) {
   const actions = ensurePlayerTrackActions(player);
   const favorite = actions.querySelector(".player-track-favorite");
   const download = actions.querySelector(".player-track-download");
-  const song = currentPlayerActionSong();
+  const song = currentPlayerActionSong(resolveCurrentQueueAudio());
   const canDownload = Boolean(song && !isLocalMusicSourceValue(song.source));
 
   favorite.disabled = !song;
@@ -9585,7 +10309,7 @@ function syncPlayerTrackActions(player) {
   favorite.setAttribute("aria-label", favorite.title);
 
   if (canDownload) {
-    download.href = buildDownloadURL(
+    download.dataset.downloadUrl = buildDownloadURL(
       song.id,
       song.source,
       song.name,
@@ -9599,7 +10323,7 @@ function syncPlayerTrackActions(player) {
     download.setAttribute("aria-disabled", "false");
     download.removeAttribute("tabindex");
   } else {
-    download.removeAttribute("href");
+    delete download.dataset.downloadUrl;
     download.title = song ? "本地歌曲无需下载" : "当前没有可下载的歌曲";
     download.setAttribute("aria-label", download.title);
     download.setAttribute("aria-disabled", "true");
@@ -12726,11 +13450,21 @@ async function autoPickAllCookies() {
       throw new Error(payload?.error || "自动择优失败");
     }
     const results = Array.isArray(payload?.results) ? payload.results : [];
+    const latencyRank = (item) =>
+      Number.isFinite(item?.latency_ms) && item.latency_ms >= 0 ? item.latency_ms : Number.MAX_SAFE_INTEGER;
+    const ordered = results.slice().sort((a, b) => {
+      const rankA = a?.reachable ? 0 : 1;
+      const rankB = b?.reachable ? 0 : 1;
+      if (rankA !== rankB) return rankA - rankB;
+      return latencyRank(a) - latencyRank(b);
+    });
+    const AUTO_PICK_COLLAPSED = 3;
     let okCount = 0;
     let changedCount = 0;
     if (list) {
       list.innerHTML = "";
-      results.forEach((item) => {
+      const rows = [];
+      ordered.forEach((item) => {
         const row = document.createElement("div");
         row.style.cssText = "display:flex;gap:8px;align-items:baseline;font-size:12px;line-height:1.9;";
         const name = document.createElement("span");
@@ -12749,9 +13483,27 @@ async function autoPickAllCookies() {
         row.appendChild(name);
         row.appendChild(detail);
         list.appendChild(row);
+        rows.push(row);
         if (item.reachable) okCount += 1;
         if (item.changed) changedCount += 1;
       });
+      if (rows.length > AUTO_PICK_COLLAPSED) {
+        const hiddenRows = rows.slice(AUTO_PICK_COLLAPSED);
+        hiddenRows.forEach((row) => { row.style.display = "none"; });
+        const total = rows.length;
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "cookie-health-toggle";
+        toggle.dataset.expanded = "0";
+        toggle.textContent = "展开全部 " + total + " 个平台";
+        toggle.addEventListener("click", () => {
+          const expand = toggle.dataset.expanded !== "1";
+          toggle.dataset.expanded = expand ? "1" : "0";
+          hiddenRows.forEach((row) => { row.style.display = expand ? "flex" : "none"; });
+          toggle.textContent = expand ? "收起" : "展开全部 " + total + " 个平台";
+        });
+        list.appendChild(toggle);
+      }
     }
     results.forEach((item) => {
       if (!item.changed) return;
@@ -12784,6 +13536,7 @@ function formatUpdateCheckedAt(value) {
 function applyUpdateStatusCard(info, extraLabel) {
   const el = document.getElementById("setting-update-status-text");
   if (!el || !info) return;
+  applyAboutVersionLabel(info);
   const current = info.current_version || "-";
   const latest = info.latest_version || "-";
   const checkedAt = formatUpdateCheckedAt(info.checked_at);
@@ -12799,8 +13552,99 @@ function applyUpdateStatusCard(info, extraLabel) {
   }
 }
 
+function applyAboutVersionLabel(info) {
+  const label = document.getElementById("setting-update-version");
+  if (!label) return;
+  const current = String((info && info.current_version) || "").trim();
+  label.textContent = current
+    ? `Soda Music Downloader v${current}`
+    : "Soda Music Downloader";
+}
+
+function syncAutoCheckUpdateControl() {
+  const toggle = document.getElementById("setting-auto-check-update");
+  if (toggle) toggle.checked = webSettings.autoCheckUpdate !== false;
+}
+
+function bindAutoCheckUpdateEvent() {
+  const toggle = document.getElementById("setting-auto-check-update");
+  if (!toggle || toggle.dataset.bound === "1") {
+    syncAutoCheckUpdateControl();
+    return;
+  }
+  toggle.dataset.bound = "1";
+  toggle.addEventListener("change", () => {
+    webSettings = normalizeWebSettings({
+      ...webSettings,
+      autoCheckUpdate: !!toggle.checked,
+    });
+    if (typeof scheduleSettingsAutoSave === "function") {
+      scheduleSettingsAutoSave(true);
+    }
+    if (toggle.checked && typeof maybeAutoCheckUpdate === "function") {
+      void maybeAutoCheckUpdate();
+    }
+  });
+  syncAutoCheckUpdateControl();
+}
+
+async function openDataFolder() {
+  const state = document.getElementById("system-diagnostics-copy-state");
+  try {
+    const response = await fetch(`${API_ROOT}/system/open_data_dir`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) throw new Error((payload && payload.error) || "打开目录失败");
+    if (state) state.textContent = `已打开：${payload?.path || "数据目录"}`;
+  } catch (error) {
+    if (state) state.textContent = error.message || "打开目录失败";
+  }
+}
+
+function buildDiagnosticsText() {
+  const info = [
+    `Soda Music Downloader v${document.getElementById("setting-update-version")?.textContent?.replace(/^.*v/, "") || "-"}`,
+    `版本状态：${document.getElementById("setting-update-status-text")?.textContent?.trim() || "-"}`,
+    `系统：${navigator.platform || "-"} / ${navigator.userAgent || "-"}`,
+    `页面：${location.href}`,
+    `时间：${new Date().toLocaleString()}`,
+  ];
+  const list = document.getElementById("system-selfcheck-list");
+  const rows = list ? Array.from(list.querySelectorAll(".selfcheck-row")) : [];
+  if (rows.length) {
+    info.push("自检结果：");
+    for (const row of rows) info.push(`  - ${(row.textContent || "").trim()}`);
+  }
+  return info.join("\n");
+}
+
+async function copyDiagnosticsInfo() {
+  const state = document.getElementById("system-diagnostics-copy-state");
+  const text = buildDiagnosticsText();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    if (state) state.textContent = "诊断信息已复制，可直接粘贴反馈。";
+  } catch (error) {
+    if (state) state.textContent = error.message || "复制失败";
+  }
+}
+
 async function initUpdateStatusCard() {
   const info = await fetchCachedUpdate();
+  applyAboutVersionLabel(info);
   if (!info) {
     const el = document.getElementById("setting-update-status-text");
     if (el) el.textContent = "正在读取仓库版本信息…";
@@ -13006,20 +13850,49 @@ async function loadCookieHealth(force) {
   }
 }
 
-function renderCookieHealth(payload) {
+let lastCookieHealthPayload = null;
+const COOKIE_HEALTH_COLLAPSED = 3;
+
+function renderCookieHealth(payload, expanded) {
   const list = document.getElementById("cookie-health-list");
   if (!list) return;
-  const items = Array.isArray(payload?.items) ? payload.items : [];
+  if (payload) lastCookieHealthPayload = payload;
+  const data = payload || lastCookieHealthPayload || {};
+  const items = Array.isArray(data.items) ? data.items : [];
+  const isExpanded =
+    expanded === undefined ? list.dataset.expanded === "1" : !!expanded;
   list.replaceChildren();
   if (!items.length) {
+    list.dataset.expanded = "0";
     const tip = document.createElement("p");
     tip.className = "cookie-health-empty";
     tip.textContent = "还没有体检数据，点「重新体检」实测一次各平台延迟。";
     list.appendChild(tip);
     return;
   }
-  for (const item of items) {
-    const meta = COOKIE_HEALTH_STATE[item.state] || { text: "未知", cls: "is-muted" };
+  list.dataset.expanded = isExpanded ? "1" : "0";
+  // 自动排列：可用优先，同状态按延迟从低到高；未配置排在最后
+  const stateRank = (item) =>
+    ({ ok: 0, login_missing: 1, unreachable: 2, empty: 3 }[item.state] ?? 4);
+  const latencyOf = (item) =>
+    Number.isFinite(Number(item.latency_ms)) && item.latency_ms > 0
+      ? Number(item.latency_ms)
+      : Number.MAX_SAFE_INTEGER;
+  const ordered = items
+    .map((item, index) => ({ item, index }))
+    .sort(
+      (a, b) =>
+        stateRank(a.item) - stateRank(b.item) ||
+        latencyOf(a.item) - latencyOf(b.item) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.item);
+  const shown = isExpanded ? ordered : ordered.slice(0, COOKIE_HEALTH_COLLAPSED);
+  for (const item of shown) {
+    const meta = COOKIE_HEALTH_STATE[item.state] || {
+      text: "未知",
+      cls: "is-muted",
+    };
     const row = document.createElement("div");
     row.className = `cookie-health-row ${meta.cls}`;
 
@@ -13034,23 +13907,37 @@ function renderCookieHealth(payload) {
 
     const latency = document.createElement("span");
     latency.className = "cookie-health-meta";
-    latency.textContent = item.reachable && item.latency_ms ? `${item.latency_ms} ms` : "";
+    latency.textContent =
+      item.reachable && item.latency_ms ? `${item.latency_ms} ms` : "";
 
     const detail = document.createElement("span");
     detail.className = "cookie-health-detail";
-    detail.textContent = item.message || "";
+    const detailText = String(item.message || "").trim();
+    detail.textContent = detailText && detailText !== meta.text ? detailText : "";
 
-    row.append(dot, name, state, latency, detail);
+    row.append(dot, name, state, latency);
+    if (detail.textContent) row.append(detail);
     list.appendChild(row);
   }
-  const counts = payload?.counts || {};
+  if (items.length > COOKIE_HEALTH_COLLAPSED) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "cookie-health-toggle";
+    toggle.textContent = isExpanded
+      ? "收起"
+      : `展开全部 ${items.length} 个平台`;
+    toggle.addEventListener("click", () => {
+      renderCookieHealth(null, !isExpanded);
+    });
+    list.appendChild(toggle);
+  }
+  const counts = data?.counts || {};
   const summary = document.createElement("p");
   summary.className = "cookie-health-empty";
   summary.style.marginTop = "8px";
   summary.textContent = `共 ${counts.total || items.length} 个平台：可用 ${counts.ok || 0}，未登录 ${counts.login_missing || 0}，不可达 ${counts.unreachable || 0}，未配置 ${counts.empty || 0}。`;
   list.appendChild(summary);
 }
-
 function refreshCookieHealth() {
   loadCookieHealth(true);
 }
@@ -13100,28 +13987,57 @@ function savePlayerFx() {
 
 let eqGraph = null;
 
+function buildEqFilters(ctx) {
+  return EQ_FREQS.map((freq, index) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = index === 0 ? "lowshelf" : index === EQ_FREQS.length - 1 ? "highshelf" : "peaking";
+    filter.frequency.value = freq;
+    filter.Q.value = 1.0;
+    filter.gain.value = 0;
+    return filter;
+  });
+}
+
+function chainEqFilters(filters) {
+  filters.forEach((filter, index) => {
+    if (filters[index + 1]) filter.connect(filters[index + 1]);
+  });
+  return filters[filters.length - 1];
+}
+
+// 均衡器图：优先复用可视化模块已经建立的 audio 链路（同一个 audio 元素只能有一个 MediaElementSource），
+// 把 10 段滤波器插到 source 与 analyser 之间；没有既有链路时再自建。
 function ensureEqGraph() {
   if (eqGraph) return eqGraph;
   if (!ap || !ap.audio) return null;
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return null;
+  const vg = window.VideoGen;
   try {
+    if (vg && typeof vg.prepareAudioRouting === "function" && !vg.sourceNode) {
+      vg.prepareAudioRouting();
+    }
+    if (vg && vg.audioCtx && vg.sourceNode && vg.analyser) {
+      const ctx = vg.audioCtx;
+      const filters = buildEqFilters(ctx);
+      try {
+        vg.sourceNode.disconnect();
+      } catch (_) {}
+      vg.sourceNode.connect(filters[0]);
+      const tail = chainEqFilters(filters);
+      tail.connect(vg.analyser);
+      eqGraph = { ctx, source: vg.sourceNode, filters, tail };
+      window.__sodaEqGraph = eqGraph;
+      return eqGraph;
+    }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
     const ctx = new Ctx();
     const source = ctx.createMediaElementSource(ap.audio);
-    const filters = EQ_FREQS.map((freq, index) => {
-      const filter = ctx.createBiquadFilter();
-      filter.type = index === 0 ? "lowshelf" : index === EQ_FREQS.length - 1 ? "highshelf" : "peaking";
-      filter.frequency.value = freq;
-      filter.Q.value = 1.0;
-      filter.gain.value = 0;
-      return filter;
-    });
+    const filters = buildEqFilters(ctx);
     source.connect(filters[0]);
-    filters.forEach((filter, index) => {
-      if (filters[index + 1]) filter.connect(filters[index + 1]);
-    });
-    filters[filters.length - 1].connect(ctx.destination);
-    eqGraph = { ctx, source, filters };
+    const tail = chainEqFilters(filters);
+    tail.connect(ctx.destination);
+    eqGraph = { ctx, source, filters, tail };
+    window.__sodaEqGraph = eqGraph;
   } catch (error) {
     eqGraph = null;
   }
@@ -13129,14 +14045,36 @@ function ensureEqGraph() {
 }
 
 function applyPlayerEq() {
+  // 关闭时不建立音频图，避免把播放链路挂到未激活的 AudioContext 上导致没声音。
+  if (!playerFx.eqEnabled) {
+    if (eqGraph) {
+      eqGraph.filters.forEach((filter) => {
+        filter.gain.value = 0;
+      });
+    }
+    return;
+  }
   const graph = ensureEqGraph();
   if (!graph) return;
   if (graph.ctx.state === "suspended") graph.ctx.resume().catch(() => {});
+  if (!window.__sodaEqResumeHooked) {
+    window.__sodaEqResumeHooked = true;
+    // 浏览器要求用户交互后才能激活音频上下文，任何一次点击/按键都顺手恢复。
+    const resume = () => {
+      const g = window.__sodaEqGraph;
+      if (g && g.ctx.state === "suspended") g.ctx.resume().catch(() => {});
+    };
+    document.addEventListener("pointerdown", resume, true);
+    document.addEventListener("keydown", resume, true);
+  }
   const bands = playerFx.bands;
   graph.filters.forEach((filter, index) => {
-    filter.gain.value = playerFx.eqEnabled ? Number(bands[index] || 0) : 0;
+    filter.gain.value = Number(bands[index] || 0);
   });
+  eqGraphError = false;
 }
+
+let eqGraphError = false;
 
 function renderEqBands() {
   const host = document.getElementById("fx-eq-bands");
@@ -13216,6 +14154,19 @@ function bindPlayerFxControls() {
       }
       savePlayerFx();
       applyPlayerEq();
+    });
+  }
+  const reset = document.getElementById("fx-eq-reset");
+  if (reset && reset.dataset.bound !== "1") {
+    reset.dataset.bound = "1";
+    reset.addEventListener("click", () => {
+      playerFx.bands = EQ_PRESETS.flat.slice();
+      playerFx.eqPreset = "flat";
+      savePlayerFx();
+      const host = document.getElementById("fx-eq-bands");
+      if (host) host.dataset.built = "0";
+      renderEqBands();
+      syncPlayerFxControls();
     });
   }
   const offset = document.getElementById("fx-lyric-offset");
@@ -13308,6 +14259,8 @@ function bindPlayerFx() {
 
 window.setInterval(() => {
   bindPlayerFx();
+  // 均衡器控件与播放器解耦，这里单独确保只绑定一次。
+  if (typeof bindPlayerFxControls === "function") bindPlayerFxControls();
   applyLyricOffsetPatch();
 }, 500);
 
@@ -13336,7 +14289,7 @@ async function openCookieLogin(source) {
     }
     showToast(
       "已打开登录窗口",
-      "在弹出的窗口里完成登录，成功后会自动保存 Cookie",
+      "在弹出的窗口里完成登录，成功后窗口会自动关闭并把 Cookie 填好",
       "success",
     );
     pollCookieLogin(source);
@@ -13348,6 +14301,7 @@ async function openCookieLogin(source) {
 function pollCookieLogin(source) {
   if (cookieLoginPollTimer) window.clearInterval(cookieLoginPollTimer);
   const startedAt = Date.now();
+  let misses = 0;
   cookieLoginPollTimer = window.setInterval(async () => {
     if (Date.now() - startedAt > 10 * 60 * 1000) {
       window.clearInterval(cookieLoginPollTimer);
@@ -13359,24 +14313,58 @@ function pollCookieLogin(source) {
         `${API_ROOT}/cookies/current?source=${encodeURIComponent(source)}`,
       );
       const data = await response.json().catch(() => null);
-      if (!response.ok || !data || !data.has_login) return;
-      window.clearInterval(cookieLoginPollTimer);
-      cookieLoginPollTimer = null;
-      const cookiesResponse = await fetch(`${API_ROOT}/cookies`, {
-        headers: { Accept: "application/json" },
-      });
-      const cookies = await cookiesResponse.json().catch(() => null);
-      if (cookies) syncSavedCookieBaselines(cookies);
-      if (typeof refreshCookieHealth === "function") refreshCookieHealth();
-      showToast(
-        "登录成功",
-        `${data.name || source} 的 Cookie 已自动保存`,
-        "success",
-      );
+      if (!response.ok || !data) return;
+
+      if (data.captured_at) {
+        window.clearInterval(cookieLoginPollTimer);
+        cookieLoginPollTimer = null;
+        await applyCapturedCookie(source, data.name || source);
+        return;
+      }
+
+      // 窗口还没起来的前几次请求不算「已关闭」。
+      if (data.running === false && !data.captured_at) {
+        misses += 1;
+        if (misses >= 5) {
+          window.clearInterval(cookieLoginPollTimer);
+          cookieLoginPollTimer = null;
+        }
+      } else {
+        misses = 0;
+      }
     } catch (_) {}
-  }, 4000);
+  }, 1200);
 }
 
+// applyCapturedCookie 把内置登录读到的 Cookie 直接填进对应平台输入框并保存。
+async function applyCapturedCookie(source, name) {
+  const input = document.getElementById("cookie-" + source);
+  let value = "";
+  try {
+    const response = await fetch(`${API_ROOT}/cookies`, {
+      headers: { Accept: "application/json" },
+    });
+    const cookies = await response.json().catch(() => null);
+    if (cookies && typeof cookies[source] === "string") value = cookies[source];
+  } catch (_) {}
+
+  if (input && value) {
+    input.value = value;
+    input.dataset.savedCookie = value;
+    // 服务端已经存过了，只刷新指纹，不再重复提交。
+    settingsAutoSaveSignature = settingsFormSignature();
+    setSettingsAutosaveStatus("已保存", "saved");
+  }
+  if (typeof refreshCookieHealth === "function") refreshCookieHealth();
+  showToast(
+    "登录成功",
+    value
+      ? `${name} 的 Cookie 已自动填入并保存`
+      : `${name} 的 Cookie 已自动保存`,
+    "success",
+    4000,
+  );
+}
 // 体检结果定时巡检：登录态从「可用」变成「未登录」时主动提示一次。
 const COOKIE_HEALTH_ALERT_KEY = "soda.cookieHealth.states";
 let cookieHealthMonitorTimer = null;
@@ -13587,3 +14575,228 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   observer.observe(document.body, { childList: true, subtree: true });
 });
+/* 打开播放清单时收起悬浮歌词，关闭后自动恢复 */
+(function bindKaraokePlaylistCollapse() {
+  let lastOpen = null;
+  function sync() {
+    const list = document.querySelector(".aplayer.aplayer-fixed .aplayer-list");
+    let open = false;
+    if (list) {
+      const display = getComputedStyle(list).display;
+      open =
+        display !== "none" &&
+        !list.classList.contains("aplayer-list-hide") &&
+        list.offsetHeight > 40;
+    }
+    if (open === lastOpen) return;
+    lastOpen = open;
+    document.body.classList.toggle("karaoke-playlist-open", open);
+  }
+  setInterval(sync, 400);
+  sync();
+})();
+/* 播放器展开/收起：展开时显示悬浮歌词，收起时连同歌词一起收起 */
+(function bindPlayerExpandedState() {
+  let lastExpanded = null;
+  function sync() {
+    const player = document.querySelector(".aplayer.aplayer-fixed");
+    if (!player) return;
+    const expanded = !player.classList.contains("aplayer-narrow");
+    if (expanded === lastExpanded) return;
+    const wasExpanded = lastExpanded;
+    lastExpanded = expanded;
+    document.body.classList.toggle("player-expanded", expanded);
+    // 刚展开播放器时收起播放列表，让歌词浮在播放器上方；
+    // 之后用户自己点列表按钮打开时，歌词仍会按规则收起。
+    if (expanded && wasExpanded === false) {
+      setTimeout(() => {
+        try {
+          window.ap && window.ap.list && window.ap.list.hide();
+        } catch (_) {}
+      }, 80);
+    }
+  }
+  setInterval(sync, 300);
+  sync();
+})();
+/* 播放器浮层（歌词 + 上方按钮）：逐帧贴合播放条，值不变就不写样式，避免掉帧 */
+(function bindPlayerFloats() {
+  const root = document.documentElement;
+  const floats = [
+    ".playmode-toggle-btn",
+    ".player-track-actions",
+    ".player-speed-wrap",
+    ".aplayer-lrc",
+  ];
+  const cache = {
+    left: null,
+    width: null,
+    bottom: null,
+    barTop: null,
+    hidden: null,
+    showFloats: null,
+  };
+
+  function mountFloats() {
+    floats.forEach((sel) => {
+      const node = document.querySelector(sel);
+      if (node && node.parentElement !== document.body) {
+        document.body.appendChild(node);
+      }
+    });
+  }
+
+  function setVar(name, key, value) {
+    if (cache[key] === value) return;
+    cache[key] = value;
+    root.style.setProperty(name, value + "px");
+  }
+
+  let refPlayer = null;
+  let refBody = null;
+  let refList = null;
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+
+    if (!refPlayer || !refPlayer.isConnected) {
+      refPlayer = document.querySelector(".aplayer.aplayer-fixed");
+      refBody = refPlayer ? refPlayer.querySelector(".aplayer-body") || refPlayer : null;
+      refList = null;
+    }
+    const player = refPlayer;
+    if (!player) return;
+
+    mountFloats();
+
+    const rect = player.getBoundingClientRect();
+    const barBody = refBody && refBody.isConnected ? refBody : player;
+    const barRect = barBody.getBoundingClientRect();
+    const listEl = refList && refList.isConnected ? refList : (refList = player.querySelector(".aplayer-list"));
+    const listRect = listEl ? listEl.getBoundingClientRect() : null;
+    const listOpen =
+      !!listRect &&
+      listRect.height > 20 &&
+      !listEl.classList.contains("aplayer-list-hide");
+    const hidden =
+      player.classList.contains("aplayer-narrow") ||
+      player.classList.contains("is-empty");
+
+    if (cache.hidden !== hidden) {
+      cache.hidden = hidden;
+      document.body.classList.toggle("player-floats-hidden", hidden);
+    }
+
+    // 只有呼出播放列表时才显示列表/收藏/下载三个按钮；看歌词时它们让位
+    const showFloats = listOpen && !hidden;
+    if (cache.showFloats !== showFloats) {
+      cache.showFloats = showFloats;
+      document.body.classList.toggle("player-list-floats", showFloats);
+    }
+
+    if (rect.width <= 0) return;
+
+    const anchorTop = listOpen ? listRect.top : barRect.top;
+    setVar("--player-bar-top", "barTop", Math.round(anchorTop));
+    // 歌词左右位置：在播放器内留 24px 安全边距，位移最大只到这个边距，绝不超出播放器
+    const offset = normalizeLyricOffsetX(webSettings.lyricOffsetX);
+    const margin = Math.min(24, Math.max(0, Math.round(rect.width / 2 - 60)));
+    const shift = Math.round(((offset - 50) / 50) * margin);
+    const lyricLeft = Math.max(
+      Math.round(rect.left),
+      Math.round(rect.left + margin + shift),
+    );
+    const lyricWidth = Math.max(
+      120,
+      Math.round(rect.width - margin * 2),
+    );
+    setVar("--lyric-anchor-left", "left", lyricLeft);
+    setVar("--lyric-anchor-width", "width", lyricWidth);
+    setVar("--lyric-anchor-bottom", "bottom", Math.round(window.innerHeight - rect.top + 10));
+  }
+
+  requestAnimationFrame(frame);
+})();
+/* 歌词居中器：把当前句严格固定在歌词区正中，只露出上一句 / 当前句 / 下一句 */
+(function bindLyricCenter() {
+  let lastKey = "";
+
+  function centerLyric() {
+    const lrc = document.querySelector("body > .aplayer-lrc");
+    if (!lrc) return;
+    const contents = lrc.querySelector(".aplayer-lrc-contents");
+    const cur = lrc.querySelector("p.aplayer-lrc-current");
+    if (!contents || !cur) return;
+    const items = [...contents.querySelectorAll("p")];
+    const index = items.indexOf(cur);
+    if (index < 0) return;
+    const rowHeight = Math.round(cur.getBoundingClientRect().height) || 37;
+    const viewHeight = lrc.clientHeight || 0;
+    if (!viewHeight) return;
+    let offset = -(index * rowHeight - (viewHeight - rowHeight) / 2);
+    const maxScroll = contents.scrollHeight - viewHeight;
+    if (offset < -maxScroll) offset = -maxScroll;
+    if (offset > 0) offset = 0;
+    const key = `${index}:${rowHeight}:${viewHeight}`;
+    if (key === lastKey) return;
+    lastKey = key;
+    contents.style.setProperty("transform", `translateY(${offset}px)`, "important");
+  }
+
+  function watch() {
+    const lrc = document.querySelector("body > .aplayer-lrc");
+    if (!lrc) {
+      setTimeout(watch, 400);
+      return;
+    }
+    centerLyric();
+    const observer = new MutationObserver(() => {
+      centerLyric();
+      requestAnimationFrame(centerLyric);
+    });
+    observer.observe(lrc, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+      childList: true,
+    });
+    setInterval(centerLyric, 250);
+    window.addEventListener("resize", () => {
+      lastKey = "";
+      centerLyric();
+    });
+  }
+
+  watch();
+})();
+/* Cookie 输入列表：汽水（soda）排到网易云（netease）上面，并把汽水安装目录紧跟 soda */
+(function reorderSodaCookieItem() {
+  const apply = () => {
+    const list = document.querySelector(".cookie-list");
+    if (!list) return false;
+    const itemOf = (source) => {
+      const input = list.querySelector(`#cookie-${source}`);
+      return input ? input.closest(".cookie-item") : null;
+    };
+    const soda = itemOf("soda");
+    const netease = itemOf("netease");
+    if (!soda || !netease) return false;
+    if (netease.compareDocumentPosition(soda) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      list.insertBefore(soda, netease);
+    }
+    const dirInput = document.getElementById("setting-soda-client-dir");
+    const dirItem = dirInput ? dirInput.closest(".cookie-item") : null;
+    if (dirItem && dirItem.previousElementSibling !== soda) {
+      soda.insertAdjacentElement("afterend", dirItem);
+    }
+    return true;
+  };
+  if (apply()) return;
+  let tries = 0;
+  const retry = () => {
+    if (apply() || ++tries > 12) return;
+    setTimeout(retry, 400);
+  };
+  retry();
+})();

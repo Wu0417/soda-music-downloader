@@ -34,6 +34,39 @@ func SetDesktopNotification(hook desktopNotifyFunc) {
 	desktopNotify = hook
 }
 
+// 窗口外观钩子：透明度由 desktop_go 注册。
+type desktopWindowStyleFunc func(opacity int)
+
+var (
+	desktopWindowStyle   desktopWindowStyleFunc
+	desktopWindowStyleMu sync.RWMutex
+)
+
+// SetDesktopWindowStyle 注册窗口透明度回调（网页版不注册则忽略）。
+func SetDesktopWindowStyle(hook desktopWindowStyleFunc) {
+	desktopWindowStyleMu.Lock()
+	defer desktopWindowStyleMu.Unlock()
+	desktopWindowStyle = hook
+}
+
+func pushDesktopWindowStyle(opacity int) bool {
+	desktopWindowStyleMu.RLock()
+	hook := desktopWindowStyle
+	desktopWindowStyleMu.RUnlock()
+	if hook == nil {
+		return false
+	}
+	hook(opacity)
+	return true
+}
+
+// desktopWindowHooksReady 告诉前端当前是否具备桌面窗口能力，用于灰掉不支持的选项。
+func desktopWindowHooksReady() bool {
+	desktopWindowStyleMu.RLock()
+	hasStyle := desktopWindowStyle != nil
+	desktopWindowStyleMu.RUnlock()
+	return hasStyle
+}
 func pushDesktopDownloadProgress(active bool, percent int, done, total int64) {
 	desktopDownloadProgressMu.RLock()
 	hook := desktopDownloadProgress

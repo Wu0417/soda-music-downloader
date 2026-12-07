@@ -14,6 +14,7 @@ import (
 	"unsafe"
 
 	"github.com/guohuiyuan/go-music-dl/core"
+	"github.com/guohuiyuan/go-music-dl/internal/web"
 	"github.com/jchv/go-webview2"
 )
 
@@ -114,10 +115,12 @@ func (lw *cookieLoginWindow) create(source, platformName, loginURL string, domai
 	loginMu.Unlock()
 
 	lw.restartWatch(source, platformName, domains, loginNames, profileDir)
+	web.MarkCookieLoginRunning(source, true)
 	w.Navigate(loginURL)
 
 	// Run 阻塞在当前线程；用户点右上角关闭后返回，标记已关闭，下次重新创建。
 	w.Run()
+	web.MarkCookieLoginRunning(source, false)
 	loginMu.Lock()
 	lw.closed = true
 	if loginWin == lw {
@@ -128,6 +131,7 @@ func (lw *cookieLoginWindow) create(source, platformName, loginURL string, domai
 
 func (lw *cookieLoginWindow) reuse(source, platformName, loginURL string, domains, loginNames []string, profileDir string) {
 	lw.restartWatch(source, platformName, domains, loginNames, profileDir)
+	web.MarkCookieLoginRunning(source, true)
 	if lw.w == nil {
 		return
 	}
@@ -195,8 +199,8 @@ func (lw *cookieLoginWindow) restartWatch(source, platformName string, domains, 
 			if err := core.SavePlatformCookie(source, header); err != nil {
 				continue
 			}
-			lw.hide()
-			go showLoginMessage("登录成功", fmt.Sprintf("已读取 %s 的 %d 条 Cookie 并自动保存，可以直接关掉这个窗口。", platformName, count))
+			web.MarkCookieLoginCaptured(source)
+			lw.close()
 			return
 		}
 	}()
@@ -204,6 +208,19 @@ func (lw *cookieLoginWindow) restartWatch(source, platformName string, domains, 
 
 func (lw *cookieLoginWindow) hide() {
 	hideWindow(lw.hwnd)
+}
+
+// close 立即隐藏窗口，随后销毁 WebView2 实例，做到登录完就真正关掉。
+func (lw *cookieLoginWindow) close() {
+	lw.hide()
+	w := lw.w
+	if w == nil {
+		return
+	}
+	go func() {
+		time.Sleep(400 * time.Millisecond)
+		w.Dispatch(func() { w.Destroy() })
+	}()
 }
 
 func showWindow(hwnd uintptr, cmd int32) {

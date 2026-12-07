@@ -73,14 +73,21 @@ func main() {
 	}
 	web.SetDesktopCookieLogin(openCookieLoginWindow)
 	defer web.SetDesktopCookieLogin(nil)
+	restoreWindowAppearance := installWindowAppearance(w, settings)
+	defer restoreWindowAppearance()
 	trayController, err := installSystemTray(w, settings)
 	if err != nil {
 		log.Printf("system tray is unavailable: %v", err)
 	} else {
 		defer trayController.Close()
-		web.SetDesktopSettingsObserver(trayController.ApplySettings)
-		defer web.SetDesktopSettingsObserver(nil)
 	}
+	web.SetDesktopSettingsObserver(func(saved core.WebSettings) {
+		if trayController != nil {
+			trayController.ApplySettings(saved)
+		}
+		desktopWindow.applySettings(saved)
+	})
+	defer web.SetDesktopSettingsObserver(nil)
 	// 下载进度映射到任务栏图标，下载结束发一条系统通知。
 	web.SetDesktopDownloadProgress(func(active bool, percent int, done int64, total int64) {
 		if taskbarToolbar != nil {

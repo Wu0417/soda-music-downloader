@@ -123,6 +123,7 @@ type webSettingsPayload struct {
 	AudioQualityOptions      map[string][]model.AudioQualityOption `json:"audioQualityOptions"`
 	AudioQualityWarnings     map[string]string                     `json:"audioQualityWarnings,omitempty"`
 	LanControl               LanControlInfo                        `json:"lanControl"`
+	DesktopWindowHooks       bool                                  `json:"desktopWindowHooks"`
 }
 
 func publicWebSettingsPayload() webSettingsPayload {
@@ -135,6 +136,7 @@ func publicWebSettingsPayload() webSettingsPayload {
 		AudioQualityOptions:      qualityOptions,
 		AudioQualityWarnings:     qualityWarnings,
 		LanControl:               CurrentLanControlInfo(),
+		DesktopWindowHooks:       desktopWindowHooksReady(),
 	}
 	return payload
 }
@@ -682,6 +684,8 @@ func StartWithOptions(port string, opts StartOptions) {
 	api.GET("/style.css", serveCachedStatic("templates/static/css/style.css", "text/css; charset=utf-8", staticAssetCacheControl))
 	api.GET("/ios.css", serveCachedStatic("templates/static/css/ios.css", "text/css; charset=utf-8", staticAssetCacheControl))
 	api.GET("/videogen.css", serveCachedStatic("templates/static/css/videogen.css", "text/css; charset=utf-8", staticAssetCacheControl))
+	api.GET("/themes/nord.css", serveCachedStatic("templates/static/css/themes/nord.css", "text/css; charset=utf-8", staticAssetCacheControl))
+	api.GET("/themes/catppuccin-mocha.css", serveCachedStatic("templates/static/css/themes/catppuccin-mocha.css", "text/css; charset=utf-8", staticAssetCacheControl))
 	api.GET("/videogen.js", serveCachedStatic("templates/static/js/videogen.js", "text/javascript; charset=utf-8", staticAssetCacheControl))
 	api.GET("/app.js", serveCachedStatic("templates/static/js/app.js", "text/javascript; charset=utf-8", staticAssetCacheControl))
 	api.GET("/source-selection.js", serveCachedStatic("templates/static/js/source-selection.js", "text/javascript; charset=utf-8", staticAssetCacheControl))
@@ -807,6 +811,7 @@ func StartWithOptions(port string, opts StartOptions) {
 		}
 		c.JSON(200, payload)
 	})
+
 	configAPI.POST("/open_download_dir", openDownloadDirectoryHandler)
 	configAPI.POST("/pick_download_dir", pickDownloadDirectoryHandler)
 

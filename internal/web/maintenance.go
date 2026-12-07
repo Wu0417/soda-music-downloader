@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -34,6 +35,51 @@ var desktopCookieLogin func(source string) error
 func SetDesktopCookieLogin(hook func(source string) error) {
 	desktopCookieLogin = hook
 }
+
+var (
+	cookieLoginMu       sync.Mutex
+	cookieLoginSource   string
+	cookieLoginRunning  bool
+	cookieLoginCaptured time.Time
+)
+
+// MarkCookieLoginRunning 由桌面版在登录窗口打开/关闭时调用。
+func MarkCookieLoginRunning(source string, running bool) {
+	cookieLoginMu.Lock()
+	defer cookieLoginMu.Unlock()
+	source = strings.ToLower(strings.TrimSpace(source))
+	if running {
+		cookieLoginSource = source
+		cookieLoginRunning = true
+		return
+	}
+	if cookieLoginSource == source {
+		cookieLoginRunning = false
+	}
+}
+
+// MarkCookieLoginCaptured 由桌面版在成功读到并保存 Cookie 后调用。
+func MarkCookieLoginCaptured(source string) {
+	cookieLoginMu.Lock()
+	defer cookieLoginMu.Unlock()
+	cookieLoginSource = strings.ToLower(strings.TrimSpace(source))
+	cookieLoginRunning = false
+	cookieLoginCaptured = time.Now()
+}
+
+// cookieLoginSnapshot 返回某个平台的内置登录窗口状态。
+func cookieLoginSnapshot(source string) (bool, string) {
+	source = strings.ToLower(strings.TrimSpace(source))
+	cookieLoginMu.Lock()
+	defer cookieLoginMu.Unlock()
+	running := cookieLoginRunning && cookieLoginSource == source
+	capturedAt := ""
+	if cookieLoginSource == source && !cookieLoginCaptured.IsZero() {
+		capturedAt = cookieLoginCaptured.Format(time.RFC3339Nano)
+	}
+	return running, capturedAt
+}
+
 // RegisterMaintenanceRoutes 挂载自检、Cookie 体检与诊断包接口。
 func RegisterMaintenanceRoutes(api *gin.RouterGroup) {
 	api.GET("/system/selfcheck", func(c *gin.Context) {
@@ -46,6 +92,7 @@ func RegisterMaintenanceRoutes(api *gin.RouterGroup) {
 		})
 	})
 	api.GET("/system/diagnostics", handleDiagnosticsExport)
+	api.POST("/system/open_data_dir", handleOpenDataDir)
 
 	// 内置登录窗口：桌面版提供 WebView2 窗口，网页版返回不可用。
 	api.POST("/cookies/login_window", func(c *gin.Context) {
@@ -82,12 +129,15 @@ func RegisterMaintenanceRoutes(api *gin.RouterGroup) {
 			return
 		}
 		configured, hasLogin, count := core.CookieConfigured(source, loginNames)
+		running, capturedAt := cookieLoginSnapshot(source)
 		c.JSON(http.StatusOK, gin.H{
-			"source":     source,
-			"name":       name,
-			"configured": configured,
-			"has_login":  hasLogin,
-			"count":      count,
+			"source":      source,
+			"name":        name,
+			"configured":  configured,
+			"has_login":   hasLogin,
+			"count":       count,
+			"running":     running,
+			"captured_at": capturedAt,
 		})
 	})
 	// Cookie 体检：默认走 10 分钟缓存，?force=1 强制重新探测。
@@ -194,6 +244,24 @@ func checkConfigDB(settings core.WebSettings) selfCheckItem {
 }
 
 // handleDiagnosticsExport 打包版本、配置、Cookie 摘要与日志，供排查问题使用。
+// handleOpenDataDir 打开配置/日志所在目录，方便反馈问题时打包材料。
+func handleOpenDataDir(c *gin.Context) {
+	if !allowLocalDownloadOpen(c) {
+		return
+	}
+	dir := filepath.Dir(core.ConfigDBPath())
+	target, err := prepareOpenDownloadDirectory(dir)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if err := openDownloadDirectory(target); err != nil {
+		c.JSON(http.StatusNotImplemented, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "path": target})
+}
+
 func handleDiagnosticsExport(c *gin.Context) {
 	buffer, err := buildDiagnosticsArchive()
 	if err != nil {

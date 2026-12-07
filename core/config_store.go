@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,8 +31,16 @@ const (
 	DefaultLyricFontFamily          = "system"
 	DefaultLyricFontSize            = 24
 	DefaultThemeMode                = "light"
+	DefaultThemePack                = "default"
 	DefaultAccentColor              = "#007AFF"
 	DefaultLyricHighlightColor      = "#007AFF"
+	DefaultUIScale                  = 100
+	DefaultBlurBehavior             = "none"
+	DefaultWindowOpacity            = 100
+	DefaultLyricBarOffset           = 96
+	DefaultLyricOffsetX             = 50
+	DefaultLyricOpacity             = 88
+	DefaultLyricBarAlign            = "center"
 	DefaultAudioQuality             = "high"
 	DefaultUpdateRepoURL            = "https://github.com/Wu0417/soda-music-downloader"
 	legacyUpstreamRepoURL           = "https://github.com/guohuiyuan/go-music-dl"
@@ -102,6 +111,7 @@ type WebSettings struct {
 	LyricFontFamily          string            `json:"lyricFontFamily"`
 	LyricFontSize            int               `json:"lyricFontSize"`
 	ThemeMode                string            `json:"themeMode"`
+	ThemePack                string            `json:"themePack"`
 	AccentColor              string            `json:"accentColor"`
 	LyricHighlightColor      string            `json:"lyricHighlightColor"`
 	CloseToTray              bool              `json:"closeToTray"`
@@ -109,6 +119,14 @@ type WebSettings struct {
 	StartMinimized           bool              `json:"startMinimized"`
 	LanControlEnabled        bool              `json:"lanControlEnabled"`
 	NormalizePlaybackVolume  bool              `json:"normalizePlaybackVolume"`
+	UIScale                  int               `json:"uiScale"`
+	ShowToolbarLabels        bool              `json:"showToolbarLabels"`
+	BlurBehavior             string            `json:"blurBehavior"`
+	WindowOpacity            int               `json:"windowOpacity"`
+	LyricBarOffset           int               `json:"lyricBarOffset"`
+	LyricBarAlign            string            `json:"lyricBarAlign"`
+	LyricOffsetX             int               `json:"lyricOffsetX"`
+	LyricOpacity             int               `json:"lyricOpacity"`
 }
 
 type WebAuthSettings struct {
@@ -268,6 +286,7 @@ func defaultWebSettings() WebSettings {
 		LyricFontFamily:          DefaultLyricFontFamily,
 		LyricFontSize:            DefaultLyricFontSize,
 		ThemeMode:                DefaultThemeMode,
+		ThemePack:                DefaultThemePack,
 		AccentColor:              DefaultAccentColor,
 		LyricHighlightColor:      DefaultLyricHighlightColor,
 		CloseToTray:              true,
@@ -275,6 +294,14 @@ func defaultWebSettings() WebSettings {
 		StartMinimized:           false,
 		LanControlEnabled:        false,
 		NormalizePlaybackVolume:  false,
+		UIScale:                  DefaultUIScale,
+		ShowToolbarLabels:        false,
+		BlurBehavior:             DefaultBlurBehavior,
+		WindowOpacity:            DefaultWindowOpacity,
+		LyricBarOffset:           DefaultLyricBarOffset,
+		LyricOffsetX:             DefaultLyricOffsetX,
+		LyricOpacity:             DefaultLyricOpacity,
+		LyricBarAlign:            DefaultLyricBarAlign,
 		// 默认不配远程签名服务：soda 包会优先用本机官方客户端的 bdms.node 签名。
 		SodaSignerURL:   "",
 		SodaSignerToken: "",
@@ -360,8 +387,27 @@ func normalizeWebSettings(settings WebSettings) WebSettings {
 		settings.LyricFontSize = 48
 	}
 	settings.ThemeMode = normalizeThemeMode(settings.ThemeMode)
-	settings.AccentColor = normalizeWebColor(settings.AccentColor, DefaultAccentColor)
+	settings.ThemePack = normalizeThemePack(settings.ThemePack)
+	settings.AccentColor = normalizeAccentColor(settings.AccentColor, DefaultAccentColor)
 	settings.LyricHighlightColor = normalizeWebColor(settings.LyricHighlightColor, DefaultLyricHighlightColor)
+	settings.UIScale = normalizeUIScale(settings.UIScale)
+	settings.BlurBehavior = normalizeBlurBehavior(settings.BlurBehavior)
+	settings.WindowOpacity = normalizeWindowOpacity(settings.WindowOpacity)
+	settings.LyricBarOffset = normalizeLyricBarOffset(settings.LyricBarOffset)
+	// 1-100：歌词在播放器内的水平位置，50 为居中；0 视为未设置。
+	if settings.LyricOffsetX < 1 {
+		settings.LyricOffsetX = DefaultLyricOffsetX
+	}
+	if settings.LyricOffsetX > 100 {
+		settings.LyricOffsetX = 100
+	}
+	if settings.LyricOpacity < 30 {
+		settings.LyricOpacity = DefaultLyricOpacity
+	}
+	if settings.LyricOpacity > 100 {
+		settings.LyricOpacity = 100
+	}
+	settings.LyricBarAlign = normalizeLyricBarAlign(settings.LyricBarAlign)
 	settings.DownloadDir = normalizeWebDownloadDir(settings.DownloadDir)
 	return settings
 }
@@ -376,6 +422,16 @@ func normalizeLyricFontFamily(value string) string {
 	}
 }
 
+// normalizeThemePack 只接受已随包发布的主题包，未知值回落到默认配色。
+func normalizeThemePack(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "nord", "catppuccin-mocha":
+		return strings.ToLower(strings.TrimSpace(value))
+	default:
+		return DefaultThemePack
+	}
+}
+
 func normalizeThemeMode(value string) string {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "light", "dark", "system":
@@ -383,6 +439,96 @@ func normalizeThemeMode(value string) string {
 	default:
 		return DefaultThemeMode
 	}
+}
+
+// normalizeUIScale keeps the zoom factor inside a small, readable set.
+func normalizeUIScale(value int) int {
+	switch value {
+	case 90, 100, 110, 125, 150:
+		return value
+	default:
+		return DefaultUIScale
+	}
+}
+
+// normalizeBlurBehavior maps the blur action to none / pause.
+func normalizeBlurBehavior(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "pause":
+		return strings.ToLower(strings.TrimSpace(value))
+	default:
+		return DefaultBlurBehavior
+	}
+}
+
+func normalizeWindowOpacity(value int) int {
+	if value <= 0 {
+		return DefaultWindowOpacity
+	}
+	if value < 60 {
+		return 60
+	}
+	if value > 100 {
+		return 100
+	}
+	return value
+}
+
+// normalizeLyricBarOffset 保证悬浮歌词与播放器之间的高度在可用范围内。
+func normalizeLyricBarOffset(value int) int {
+	if value <= 0 {
+		return DefaultLyricBarOffset
+	}
+	if value > 200 {
+		return 200
+	}
+	return value
+}
+
+// normalizeLyricBarAlign 只接受 center / left / right。
+func normalizeLyricBarAlign(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "left", "right":
+		return strings.ToLower(strings.TrimSpace(value))
+	default:
+		return DefaultLyricBarAlign
+	}
+}
+
+// normalizeAccentColor 在合法色值基础上排除过亮/过暗的主色：
+// 主色会用作选中态底色并配白字，接近白色时会出现白底白字看不清。
+func normalizeAccentColor(value, fallback string) string {
+	normalized := normalizeWebColor(value, fallback)
+	r, g, b, ok := parseHexColor(normalized)
+	if !ok {
+		return fallback
+	}
+	toLinear := func(v float64) float64 {
+		if v <= 0.03928 {
+			return v / 12.92
+		}
+		return math.Pow((v+0.055)/1.055, 2.4)
+	}
+	lum := 0.2126*toLinear(r) + 0.7152*toLinear(g) + 0.0722*toLinear(b)
+	if lum > 0.72 || lum < 0.015 {
+		return fallback
+	}
+	return normalized
+}
+
+func parseHexColor(value string) (float64, float64, float64, bool) {
+	if len(value) != 7 || value[0] != '#' {
+		return 0, 0, 0, false
+	}
+	var out [3]float64
+	for i := 0; i < 3; i++ {
+		var v int
+		if _, err := fmt.Sscanf(value[1+i*2:3+i*2], "%02x", &v); err != nil {
+			return 0, 0, 0, false
+		}
+		out[i] = float64(v) / 255
+	}
+	return out[0], out[1], out[2], true
 }
 
 func normalizeWebColor(value, fallback string) string {

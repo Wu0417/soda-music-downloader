@@ -24,6 +24,79 @@ import (
 	"github.com/guohuiyuan/music-lib/utils"
 )
 
+// searchDispatchTimeout 决定多平台并发搜索的整体等待上限：
+// 只选一个源时给足时间（有些平台本身就要几秒），多源时以最快返回为准。
+func searchDispatchTimeout(sourceCount int) time.Duration {
+	if sourceCount <= 1 {
+		return 8 * time.Second
+	}
+	return 1900 * time.Millisecond
+}
+
+// searchResultCache 缓存最近的搜索结果：同一关键词在短时间内重复搜索
+// （退回上一页、反复点同一首歌、切分页）直接命中，不再等各平台网络往返。
+type searchCacheEntry struct {
+	songs     []model.Song
+	playlists []model.Playlist
+	errMsg    string
+	expires   time.Time
+}
+
+var searchResultCache sync.Map
+
+const (
+	searchResultCacheTTL = 90 * time.Second
+	searchResultCacheCap = 200
+)
+
+func searchCacheKey(keyword, searchType string, sources []string, exactArtist string) string {
+	sorted := append([]string(nil), sources...)
+	sort.Strings(sorted)
+	return searchType + "\x1f" + exactArtist + "\x1f" + strings.TrimSpace(keyword) + "\x1f" + strings.Join(sorted, ",")
+}
+
+func searchCacheGet(key string) (searchCacheEntry, bool) {
+	value, ok := searchResultCache.Load(key)
+	if !ok {
+		return searchCacheEntry{}, false
+	}
+	entry, _ := value.(searchCacheEntry)
+	if time.Now().After(entry.expires) {
+		searchResultCache.Delete(key)
+		return searchCacheEntry{}, false
+	}
+	return entry, true
+}
+
+func searchCachePut(key string, songs []model.Song, playlists []model.Playlist, errMsg string) {
+	if len(songs) == 0 && len(playlists) == 0 {
+		return
+	}
+	now := time.Now()
+	count := 0
+	searchResultCache.Range(func(k, v interface{}) bool {
+		entry, _ := v.(searchCacheEntry)
+		if now.After(entry.expires) {
+			searchResultCache.Delete(k)
+			return true
+		}
+		count++
+		return true
+	})
+	if count >= searchResultCacheCap {
+		searchResultCache.Range(func(k, _ interface{}) bool {
+			searchResultCache.Delete(k)
+			return true
+		})
+	}
+	searchResultCache.Store(key, searchCacheEntry{
+		songs:     songs,
+		playlists: playlists,
+		errMsg:    errMsg,
+		expires:   now.Add(searchResultCacheTTL),
+	})
+}
+
 func importCollectionFromQuery(c *gin.Context, contentType string, source string, externalID string, fallbackLink string, fallbackTrackCount int) *importCollectionMeta {
 	source = strings.TrimSpace(source)
 	externalID = strings.TrimSpace(externalID)
@@ -868,103 +941,107 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 			}
 		} else if len(sources) == 0 && sourcesExplicit {
 			errorMsg = "请至少选择一个搜索源"
+		} else if cached, hit := searchCacheGet(searchCacheKey(keyword, searchType, sources, exactArtist)); hit {
+			// 90 秒内搜过同样的词：直接复用上次结果，秒开。
+			allSongs, allPlaylists, errorMsg = cached.songs, cached.playlists, cached.errMsg
 		} else {
-			var wg sync.WaitGroup
-			var mu sync.Mutex
-			sourceErrors := make(map[string]string)
-
+			// 各平台并发搜索，但整体只等一个截止时间：某个平台卡住
+			// （例如 Apple 常态 4 秒以上）不再拖着整页白屏。
+			type sourceSearchResult struct {
+				source    string
+				songs     []model.Song
+				playlists []model.Playlist
+				err       string
+			}
+			dispatched := make([]string, 0, len(sources))
 			for _, src := range sources {
 				if isLocalMusicSource(src) {
 					continue
 				}
-				wg.Add(1)
+				dispatched = append(dispatched, src)
+			}
+			resultCh := make(chan sourceSearchResult, len(dispatched)+1)
+			for _, src := range dispatched {
 				go func(s string) {
-					defer wg.Done()
+					result := sourceSearchResult{source: s}
 					if searchType == "playlist" {
-						fn := core.GetPlaylistSearchFunc(s)
-						if fn != nil {
-							res, err := fn(keyword)
-							if err == nil {
-								for i := range res {
-									res[i].Source = s
-								}
-								mu.Lock()
-								allPlaylists = append(allPlaylists, res...)
-								mu.Unlock()
-							} else {
-								mu.Lock()
-								sourceErrors[s] = err.Error()
-								mu.Unlock()
-							}
+						if fn := core.GetPlaylistSearchFunc(s); fn == nil {
+							result.err = "该来源不支持歌单搜索"
+						} else if res, err := fn(keyword); err != nil {
+							result.err = err.Error()
 						} else {
-							mu.Lock()
-							sourceErrors[s] = "该来源不支持歌单搜索"
-							mu.Unlock()
+							for i := range res {
+								res[i].Source = s
+							}
+							result.playlists = res
 						}
 					} else if searchType == "album" {
-						fn := core.GetAlbumSearchFunc(s)
-						if fn != nil {
-							res, err := fn(keyword)
-							if err == nil {
-								for i := range res {
-									res[i].Source = s
-								}
-								mu.Lock()
-								allPlaylists = append(allPlaylists, res...)
-								mu.Unlock()
-							} else {
-								mu.Lock()
-								sourceErrors[s] = err.Error()
-								mu.Unlock()
-							}
+						if fn := core.GetAlbumSearchFunc(s); fn == nil {
+							result.err = "该来源不支持专辑搜索"
+						} else if res, err := fn(keyword); err != nil {
+							result.err = err.Error()
 						} else {
-							mu.Lock()
-							sourceErrors[s] = "该来源不支持专辑搜索"
-							mu.Unlock()
+							for i := range res {
+								res[i].Source = s
+							}
+							result.playlists = res
 						}
 					} else {
-						fn := core.GetSearchFunc(s)
-						if fn != nil {
-							res, err := fn(keyword)
-							if err == nil {
-								for i := range res {
-									res[i].Source = s
-								}
-								mu.Lock()
-								allSongs = append(allSongs, res...)
-								mu.Unlock()
-							} else {
-								mu.Lock()
-								sourceErrors[s] = err.Error()
-								mu.Unlock()
-							}
+						if fn := core.GetSearchFunc(s); fn == nil {
+							result.err = "该来源不支持歌曲搜索"
+						} else if res, err := fn(keyword); err != nil {
+							result.err = err.Error()
 						} else {
-							mu.Lock()
-							sourceErrors[s] = "该来源不支持歌曲搜索"
-							mu.Unlock()
+							for i := range res {
+								res[i].Source = s
+							}
+							result.songs = res
 						}
 					}
+					resultCh <- result
 				}(src)
 			}
-			wg.Wait()
+
+			sourceErrors := make(map[string]string)
+			finishedSources := make(map[string]bool, len(dispatched))
+			deadline := time.After(searchDispatchTimeout(len(dispatched)))
+			for collected := 0; collected < len(dispatched); {
+				select {
+				case result := <-resultCh:
+					collected++
+					finishedSources[result.source] = true
+					if result.err != "" {
+						sourceErrors[result.source] = result.err
+						continue
+					}
+					allSongs = append(allSongs, result.songs...)
+					allPlaylists = append(allPlaylists, result.playlists...)
+				case <-deadline:
+					// 超时的源直接放弃：还在跑的请求会自己结束、结果被丢弃，
+					// 不影响已经拿到的内容，也不会串到下一次搜索。
+					for _, s := range dispatched {
+						if !finishedSources[s] {
+							sourceErrors[s] = "响应超时，已跳过"
+						}
+					}
+					collected = len(dispatched)
+				}
+			}
 			errorMsg = formatSearchSourceErrors(sources, sourceErrors)
 
 			if searchType == "song" && containsLocalSource(sources) {
 				localSongs := localMusicSearchSongs(keyword, 200)
 				if len(localSongs) > 0 {
-					mu.Lock()
 					allSongs = append(allSongs, localSongs...)
-					mu.Unlock()
 				}
 			}
 			if searchType == "playlist" && containsLocalSource(sources) {
 				localPlaylists := localCollectionSearchPlaylists(keyword)
 				if len(localPlaylists) > 0 {
-					mu.Lock()
 					allPlaylists = append(allPlaylists, localPlaylists...)
-					mu.Unlock()
 				}
 			}
+			searchCachePut(searchCacheKey(keyword, searchType, sources, exactArtist), allSongs, allPlaylists, errorMsg)
 		}
 
 		if searchType == "song" && exactArtist != "" && len(allSongs) > 0 {

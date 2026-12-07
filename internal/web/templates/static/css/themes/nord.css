@@ -1,0 +1,138 @@
+/* Nord 主题包：浅色 = Snow Storm，深色 = Polar Night
+   只覆盖背景/表面/文字/描边，主色仍由「主色」设置决定。 */
+
+html[data-theme-pack="nord"][data-theme="dark"] {
+    color-scheme: dark;
+    --bg-color: #2e3440;
+    --card-bg: #3b4252;
+    --text-main: #eceff4;
+    --text-sub: #b6c2d2;
+    --border-color: #434c5e;
+    --surface: #3b4252;
+    --surface-muted: rgba(236, 239, 244, 0.06);
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme-pack="nord"][data-theme="light"] {
+    --bg-color: #eceef4;
+    --card-bg: #ffffff;
+    --text-main: #2e3440;
+    --text-sub: #4c566a;
+    --border-color: #d8dee9;
+    --surface: #ffffff;
+    --surface-muted: rgba(76, 86, 106, 0.06);
+}
+
+html[data-theme-pack="nord"][data-theme="dark"] body {
+    background-color: #2e3440 !important;
+    background-image:
+        radial-gradient(at 0% 0%, rgba(136, 192, 208, 0.16) 0, transparent 50%),
+        radial-gradient(at 60% 0%, rgba(94, 129, 172, 0.18) 0, transparent 52%),
+        radial-gradient(at 100% 0%, rgba(180, 142, 173, 0.12) 0, transparent 46%) !important;
+}
+
+html[data-theme-pack="nord"][data-theme="light"] body {
+    background-color: #eceef4 !important;
+    background-image:
+        radial-gradient(at 0% 0%, rgba(94, 129, 172, 0.12) 0, transparent 52%),
+        radial-gradient(at 100% 0%, rgba(143, 188, 187, 0.12) 0, transparent 48%) !important;
+}
+
+html[data-theme-pack="nord"][data-theme="dark"] :is(
+    .search-box,
+    .source-selector,
+    .source-card,
+    .song-card,
+    .playlist-card,
+    .toplist-card,
+    .category-panel,
+    .category-source-panel,
+    .batch-toolbar,
+    .song-list-tools,
+    .song-list-tools-popover,
+    .modal,
+    .settings-tabs,
+    .setting-item,
+    .action-more-menu,
+    .right-toolbar .rt-btn,
+    .rt-page-num,
+    .aplayer-body,
+    .aplayer-list,
+    .aplayer-list ol li,
+    .playback-queue-toolbar,
+    .queue-task,
+    .download-records-table,
+    .page-jump input,
+    .cookie-item input,
+    .cookie-item select,
+    .appearance-settings-grid select,
+    .color-setting-row,
+    .download-records-table th,
+    .utility-modal-list
+) {
+    border-color: #434c5e !important;
+    background-color: #3b4252 !important;
+    color: var(--text-main);
+}
+
+html[data-theme-pack="nord"][data-theme="dark"] :is(
+    .song-card:hover,
+    .playlist-card:hover,
+    .toplist-card:hover,
+    .setting-item,
+    .settings-tab:hover,
+    .download-records-table tbody tr:hover,
+    .aplayer-list ol li:hover
+) {
+    background-color: #434c5e !important;
+}
+
+html[data-theme-pack="nord"][data-theme="dark"] :is(
+    input,
+    select,
+    textarea
+) {
+    border-color: #434c5e;
+    background-color: #2e3440;
+    color: #eceff4;
+}
+
+html[data-theme-pack="nord"][data-theme="dark"] :is(
+    .modal-header,
+    .settings-save-bar,
+    .queue-tabs,
+    .download-records-table td
+) {
+    border-color: #434c5e;
+}
+
+html[data-theme-pack="nord"][data-theme="dark"] :is(
+    .aplayer .aplayer-title,
+    .aplayer .aplayer-author,
+    .aplayer .aplayer-list-author
+) {
+    color: #eceff4 !important;
+}
+
+html[data-theme-pack="nord"][data-theme="light"] :is(
+    .search-box,
+    .source-selector,
+    .source-card,
+    .song-card,
+    .playlist-card,
+    .toplist-card,
+    .category-panel,
+    .category-source-panel,
+    .batch-toolbar,
+    .song-list-tools,
+    .song-list-tools-popover,
+    .modal,
+    .settings-tabs,
+    .setting-item,
+    .aplayer-body,
+    .aplayer-list,
+    .playback-queue-toolbar,
+    .utility-modal-list
+) {
+    border-color: #d8dee9 !important;
+}

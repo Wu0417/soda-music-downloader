@@ -14,7 +14,7 @@
     --bg-color: #eef2f5;
     --card-bg: #ffffff;
     --text-main: #2d3748;
-    --text-sub: #718096;
+    --text-sub: #5b6779;
     --shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
     --shadow-active: 0 10px 15px -3px rgba(16, 185, 129, 0.2);
     --error-color: #e53e3e;
@@ -685,7 +685,7 @@ body.batch-mode .song-card { padding-left: 10px; }
     flex-shrink: 0;
 }
 .tags { display: flex; gap: 6px; }
-.tag { font-size: 10px; padding: 3px 8px; border-radius: 6px; background: #edf2f7; color: #718096; font-weight: 600; }
+.tag { font-size: 10px; padding: 3px 8px; border-radius: 6px; background: #edf2f7; color: var(--text-sub); font-weight: 600; }
 .tag-src { background: #ebf8ff; color: #3182ce; text-transform: uppercase; }
 .tag-local { background: #fff5f5; color: #e53e3e; text-transform: uppercase; }
 .tag-loading { color: #d69e2e; } 
@@ -1075,6 +1075,31 @@ body.vg-open .aplayer.aplayer-fixed {
     padding: 0;
 }
 .rt-btn[hidden] { display: none !important; }
+
+/* 「外观与窗口 · 侧栏显示文字」：图标旁常驻名称，工具栏本身不改变位置 */
+.rt-label {
+    display: none;
+    font-size: 12px;
+    line-height: 1;
+    white-space: nowrap;
+}
+body.toolbar-labels .rt-btn,
+body.toolbar-labels .rt-page-num {
+    width: auto;
+    min-width: 36px;
+    padding: 0 12px;
+    border-radius: 18px;
+    gap: 7px;
+}
+body.toolbar-labels .rt-label { display: inline; }
+body.toolbar-labels .rt-btn:hover { transform: none; }
+body.toolbar-labels .rt-page-num { font-size: 12px; }
+
+/* 「外观与窗口」里开关与色板之间留一点呼吸感 */
+.appearance-settings .accent-presets { margin: 10px 0 4px; }
+.appearance-settings .setting-toggle,
+.window-behavior-settings .setting-toggle { margin-top: 10px; }
+.appearance-window-desktop-group .setting-toggle { margin-top: 10px; }
 .rt-btn:hover { color: var(--primary-color); transform: scale(1.1); }
 .rt-btn:active { transform: scale(0.92); }
 .rt-btn:disabled, .rt-btn[aria-busy="true"] { cursor: wait; opacity: 0.65; transform: none; }
@@ -1555,10 +1580,32 @@ body.vg-open .aplayer.aplayer-fixed {
     border-top: 1px solid #edf2f7;
 }
 .settings-save-bar .btn-save { width: 100%; }
+.settings-autosave-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1;
+    color: #64748b;
+    background: #f4f7fb;
+    transition: background .18s ease, color .18s ease;
+}
+.settings-autosave-status i { font-size: 11px; }
+.settings-autosave-status[data-state="saving"] { color: #2563eb; background: #eaf1ff; }
+.settings-autosave-status[data-state="saved"] { color: #0f8a5f; background: #e8f8f1; }
+.settings-autosave-status[data-state="error"] { color: #c2410c; background: #fff1e8; }
+html[data-theme="dark"] .settings-autosave-status { color: #9aa7bd; background: rgba(255,255,255,.06); }
+html[data-theme="dark"] .settings-autosave-status[data-state="saving"] { color: #8ab4ff; background: rgba(59,130,246,.16); }
+html[data-theme="dark"] .settings-autosave-status[data-state="saved"] { color: #4ade80; background: rgba(34,197,94,.14); }
+html[data-theme="dark"] .settings-autosave-status[data-state="error"] { color: #fca5a5; background: rgba(239,68,68,.16); }
+
 
 .cookie-list { margin: 15px 0; }
 .cookie-item { margin-bottom: 15px; }
-.cookie-item label { display: block; font-size: 12px; color: #718096; margin-bottom: 4px; font-weight: 600; }
+.cookie-item label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 4px; font-weight: 600; }
 .cookie-item input { width: 100%; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; box-sizing: border-box; outline: none; }
 .cookie-item input:focus { border-color: var(--primary-color); }
 .cookie-item input:disabled {
@@ -1644,7 +1691,7 @@ body.vg-open .aplayer.aplayer-fixed {
 }
 .setting-link-desc {
     font-size: 12px;
-    color: #718096;
+    color: var(--text-sub);
     line-height: 1.45;
 }
 .setting-link-chevron {
@@ -1704,7 +1751,7 @@ body.vg-open .aplayer.aplayer-fixed {
 }
 .setting-hint {
     margin: 8px 0 0 26px;
-    color: #718096;
+    color: var(--text-sub);
     font-size: 12px;
     line-height: 1.45;
 }
@@ -2629,7 +2676,7 @@ body.vg-open .aplayer.aplayer-fixed {
     color: #fff;
 }
 
-body.floating-lyrics-disabled .aplayer.aplayer-fixed .aplayer-lrc,
+/* 只关悬浮歌词层：播放器内的歌词、字号与位置设置都不受影响 */
 body.floating-lyrics-disabled .karaoke-lyrics {
     display: none !important;
 }
@@ -3089,6 +3136,9 @@ body.karaoke-lyrics-active .aplayer .aplayer-lrc p.aplayer-lrc-current {
     .aplayer.aplayer-fixed .aplayer-list {
         border-radius: 16px 16px 0 0 !important;
         border: 1px solid #eee; border-bottom: none;
+        /* 播放条被 translateY(-18px) 抬起，清单底部要同比多留 18px，
+           否则会压住封面上的收藏 / 下载按钮。 */
+        margin-bottom: 84px !important;
         max-height: 40vh !important;
     }
     .aplayer.aplayer-fixed .aplayer-lrc {
@@ -4231,7 +4281,7 @@ html[data-theme="dark"] .lan-url-code {
 }
 .usage-guide-disclaimer-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
 .usage-guide-disclaimer-head i { color: #94a3b8; font-size: 13px; }
-.usage-guide-disclaimer p { margin: 0; font-size: 11.5px; line-height: 1.7; color: #7c8798; }
+.usage-guide-disclaimer p { margin: 0; font-size: 11.5px; line-height: 1.7; color: var(--text-sub); }
 .usage-guide-disclaimer p + p { margin-top: 5px; }
 .usage-guide-disclaimer strong { font-weight: 600; color: #64748b; }
 .usage-guide-footer {
@@ -4293,7 +4343,7 @@ html[data-theme="dark"] .lan-url-code {
 .selfcheck-row strong { font-weight: 600; color: var(--text-main); font-size: 12.5px; }
 .selfcheck-row em { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 20px; }
 .selfcheck-dot { width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
-.selfcheck-detail { flex: 1 1 100%; color: #7c8798; line-height: 1.6; }
+.selfcheck-detail { flex: 1 1 100%; color: var(--text-sub); line-height: 1.6; }
 .selfcheck-row.is-ok em { background: #ecfdf5; color: #047857; }
 .selfcheck-row.is-ok .selfcheck-dot { background: #059669; }
 .selfcheck-row.is-warn em { background: #fffbeb; color: #b45309; }
@@ -4332,8 +4382,8 @@ html[data-theme="dark"] .lan-url-code {
   font-size: 12px;
 }
 .cookie-health-row em { font-style: normal; font-size: 11px; padding: 1px 7px; border-radius: 20px; }
-.cookie-health-row .cookie-health-meta { color: #98a2b3; font-size: 11px; }
-.cookie-health-row .cookie-health-detail { flex: 1 1 100%; color: #7c8798; line-height: 1.55; }
+.cookie-health-row .cookie-health-meta { color: var(--text-sub); font-size: 11px; }
+.cookie-health-row .cookie-health-detail { flex: 1 1 100%; color: var(--text-sub); line-height: 1.55; }
 .cookie-health-row.is-ok em { background: #ecfdf5; color: #047857; }
 .cookie-health-row.is-ok .selfcheck-dot { background: #059669; }
 .cookie-health-row.is-warn em { background: #fffbeb; color: #b45309; }
@@ -4451,4 +4501,1196 @@ html[data-theme="dark"] .app-update-toast { background: rgba(18, 18, 20, .82); }
 @keyframes appUpdateToastIn {
     from { opacity: 0; transform: translateY(-8px) scale(.98); }
     to { opacity: 1; transform: none; }
+}
+/* ================= 可读性修正：深浅色都不出现过亮/过暗 ================= */
+:root {
+    --text-hint: #5b6779;
+    --text-muted-ui: #6b6b70;
+    --surface-choice: #ffffff;
+    --primary-strong-ui: #0059c9;
+}
+
+html[data-theme="dark"] {
+    --text-sub: #a3b1c6;
+    --text-hint: #a6b3c6;
+    --text-muted-ui: #a5a5ad;
+    --surface-choice: #16202f;
+    --primary-strong-ui: #66b3ff;
+}
+
+/* 说明类小字：浅色不发虚，深色不沉进背景 */
+.setting-hint,
+.settings-panel-hint,
+.settings-modal-subtitle,
+.setting-link-desc,
+.cookie-source-hint,
+.cookie-health-detail,
+.cookie-health-meta,
+.cookie-health-empty,
+.selfcheck-detail,
+.audio-quality-source-empty {
+    color: var(--text-hint) !important;
+}
+
+.settings-tab:not(.is-active) {
+    color: var(--text-muted-ui) !important;
+}
+
+.cookie-item code,
+.setting-hint code,
+.cookie-source-hint code {
+    color: var(--text-hint) !important;
+}
+
+/* 链接：浅色用深一档主色，深色用亮一档主色 */
+.settings-modal a,
+.setting-hint a,
+.cookie-source-hint a {
+    color: var(--primary-strong-ui) !important;
+    text-decoration: underline;
+}
+
+/* 音质档位：浅色白底，深色深底；选中态主色 + 白字 */
+.audio-quality-choice span {
+    background: var(--surface-choice) !important;
+    color: var(--text-main) !important;
+}
+
+html[data-theme="dark"] .audio-quality-choice:not(.is-disabled) span {
+    border-color: rgba(148, 163, 184, 0.32) !important;
+}
+
+.audio-quality-choice input:checked + span {
+    background: var(--accent-strong, var(--primary-color)) !important;
+    border-color: var(--accent-strong, var(--primary-color)) !important;
+    color: #ffffff !important;
+}
+
+.audio-quality-choice.is-disabled span {
+    color: var(--text-hint) !important;
+    background: var(--surface-muted, rgba(148, 163, 184, 0.12)) !important;
+}
+
+/* 主色底白字：背景略压暗，保证对比度 */
+.cookie-qr-btn,
+.cookie-login-btn,
+.cookie-qr-btn-wx,
+.btn-pill-primary {
+    background-color: color-mix(in srgb, var(--primary-color) 86%, #000) !important;
+}
+
+html[data-theme="dark"] .btn-pill,
+html[data-theme="dark"] .ctrl-btn,
+html[data-theme="dark"] .settings-tab.is-active {
+    color: #6fb6ff !important;
+}
+
+html[data-theme="dark"] .ctrl-btn.primary {
+    background: rgba(var(--primary-rgb), 0.22) !important;
+    border-color: rgba(var(--primary-rgb), 0.5) !important;
+}
+
+/* 歌词字体预览：两种主题都清晰，不再被裁切 */
+.lyric-font-preview {
+    white-space: normal !important;
+    text-overflow: clip !important;
+    word-break: break-word;
+    min-height: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.4;
+}
+
+html[data-theme="dark"] .lyric-font-preview {
+    background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.22), rgba(148, 163, 184, 0.12)) !important;
+    color: var(--text-main) !important;
+    border-color: rgba(var(--primary-rgb), 0.45) !important;
+}
+
+/* ================= 悬浮歌词：固定层 + 高度可调，永不被挡 ================= */
+.karaoke-lyrics,
+.karaoke-lyrics[data-fallback="true"] {
+    position: fixed !important;
+    left: 50% !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: calc(var(--lyric-bar-offset, 96px) + env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateX(-50%) !important;
+    width: min(920px, calc(100vw - 32px)) !important;
+    height: auto !important;
+    max-height: calc(100vh - var(--lyric-bar-offset, 96px) - 24px) !important;
+    padding: 0 10px !important;
+    overflow: hidden !important;
+    z-index: 1000;
+}
+
+.karaoke-lyrics-body {
+    max-height: inherit;
+    overflow: hidden;
+}
+
+html[data-lyric-bar-align="left"] .karaoke-lyrics {
+    left: 24px !important;
+    right: auto !important;
+    transform: none !important;
+    text-align: left;
+}
+
+html[data-lyric-bar-align="right"] .karaoke-lyrics {
+    left: auto !important;
+    right: 24px !important;
+    transform: none !important;
+    text-align: right;
+}
+/* 悬浮歌词可读性：毛玻璃底 + 主题前景色，深浅色都清楚 */
+.karaoke-lyrics .karaoke-lyrics-body {
+    display: inline-block;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.76);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    border-radius: 14px;
+    padding: 8px 16px;
+    box-sizing: border-box;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.10);
+}
+
+html[data-theme="dark"] .karaoke-lyrics .karaoke-lyrics-body {
+    background: rgba(17, 24, 39, 0.68);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+}
+
+.karaoke-lyrics .karaoke-orig {
+    color: #0f172a;
+    text-shadow: none;
+}
+
+html[data-theme="dark"] .karaoke-lyrics .karaoke-orig {
+    color: #f4f7fb;
+}
+
+.karaoke-lyrics .karaoke-word {
+    --karaoke-base-color: #0f172a;
+}
+
+html[data-theme="dark"] .karaoke-lyrics .karaoke-word {
+    --karaoke-base-color: #f4f7fb;
+}
+
+.karaoke-lyrics .karaoke-trans,
+.karaoke-lyrics .karaoke-roma {
+    --karaoke-base-color: #475569;
+    color: #475569;
+    text-shadow: none;
+}
+
+html[data-theme="dark"] .karaoke-lyrics .karaoke-trans,
+html[data-theme="dark"] .karaoke-lyrics .karaoke-roma {
+    --karaoke-base-color: #cbd5e1;
+    color: #cbd5e1;
+}
+/* 白字按钮压暗：不依赖 color-mix，任何内核都能生效 */
+.cookie-qr-btn,
+.cookie-login-btn,
+.cookie-qr-btn-wx,
+.btn-pill-primary {
+    box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.10) !important;
+}
+
+html[data-theme="dark"] .cookie-qr-btn,
+html[data-theme="dark"] .cookie-login-btn,
+html[data-theme="dark"] .btn-pill-primary {
+    box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* 自检/保存成功徽标：绿字加深一档 */
+.settings-autosave-status[data-state="saved"],
+.selfcheck-row.is-ok em {
+    color: #046c4e !important;
+}
+/* 浅色下的蓝色文字加深：白/浅灰底上用 #007AFF 只有 4.0，压到 5.5+ */
+html:not([data-theme="dark"]) .btn-pill,
+html:not([data-theme="dark"]) .ctrl-btn:not(.primary),
+html:not([data-theme="dark"]) #cookieModal .settings-tab,
+html:not([data-theme="dark"]) #cookieModal .settings-tab.is-active,
+html:not([data-theme="dark"]) .cookie-health-refresh {
+    color: #0059c9 !important;
+}
+
+html:not([data-theme="dark"]) .settings-tab.is-active {
+    background: rgba(0, 89, 201, 0.10) !important;
+}
+/* 深色下的胶囊与体检卡：灰底浅蓝字、白底白字都会看不清 */
+html[data-theme="dark"] #cookieModal .btn-pill,
+html[data-theme="dark"] #cookieModal .setting-link-inline,
+html[data-theme="dark"] #cookieModal .cookie-health-refresh {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #a8d1ff !important;
+}
+
+html[data-theme="dark"] #cookieModal .btn-pill-primary {
+    background: #0059c9 !important;
+    border-color: #0059c9 !important;
+    color: #ffffff !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-row {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-row.is-warn {
+    background: rgba(245, 158, 11, 0.14) !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-row.is-ok {
+    background: rgba(16, 185, 129, 0.14) !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-detail {
+    color: #b9c6d8 !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-row em {
+    color: #d3dbe6 !important;
+}
+
+/* 浅色下主色按钮压到 #0062CC，白字对比 5.1 */
+html:not([data-theme="dark"]) .cookie-qr-btn,
+html:not([data-theme="dark"]) .cookie-login-btn,
+html:not([data-theme="dark"]) .cookie-qr-btn-wx,
+html[data-theme="dark"] .cookie-qr-btn,
+html[data-theme="dark"] .cookie-login-btn,
+html[data-theme="dark"] .cookie-qr-btn-wx {
+    background: var(--accent-strong, #0062cc) !important;
+}
+
+/* 浅色下“未配置”等弱化文字加深 */
+html:not([data-theme="dark"]) #cookieModal em {
+    color: #5b6779 !important;
+}
+
+/* 自检/保存徽标：浅色下用深绿，深色下用亮绿 */
+html[data-theme="dark"] .settings-autosave-status[data-state="saved"],
+html[data-theme="dark"] .selfcheck-row.is-ok em {
+    color: #4ade80 !important;
+}
+/* 深色下的体检卡底色：卡片自带浅色渐变，需整体压成深色 */
+html[data-theme="dark"] #cookieModal .cookie-health-card {
+    background: #16202f !important;
+    background-image: none !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-card .cookie-health-row strong,
+html[data-theme="dark"] #cookieModal .cookie-health-card .cookie-health-row span {
+    color: #eef2f8 !important;
+}
+
+html[data-theme="dark"] #cookieModal .cookie-health-title,
+html[data-theme="dark"] #cookieModal .cookie-health-subtitle {
+    color: #c7d3e2 !important;
+}
+/* 体检行的状态小胶囊：深色下不能再用浅灰底配浅字 */
+html[data-theme="dark"] #cookieModal .cookie-health-row em {
+    background: rgba(255, 255, 255, 0.10) !important;
+    color: #dfe8f5 !important;
+}
+/* 白字实心底：统一走压暗后的主色，浅色深色都能看清 */
+.btn-pill-primary {
+    background-color: var(--accent-strong, #0062cc) !important;
+    color: #ffffff !important;
+}
+/* 窄窗口下的设置标签：五个标签要能完整排下，不出现横向滚动 */
+@media (max-width: 620px) {
+    #cookieModal .settings-tabs {
+        gap: 2px !important;
+        padding: 4px !important;
+        overflow: hidden !important;
+    }
+    #cookieModal .settings-tab {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        justify-content: center !important;
+        padding: 8px 4px !important;
+        font-size: 12px !important;
+        gap: 4px !important;
+        white-space: nowrap !important;
+    }
+    #cookieModal .settings-tab i {
+        display: none !important;
+    }
+    #cookieModal .settings-tab {
+        font-size: 11.5px !important;
+        padding: 9px 2px !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+}
+
+/* 长文案一律允许断行，避免溢出卡片 */
+#cookieModal .setting-hint,
+#cookieModal .settings-panel-hint,
+#cookieModal .cookie-source-hint,
+#cookieModal .cookie-health-detail,
+#cookieModal .settings-modal-subtitle,
+#cookieModal .selfcheck-detail {
+    overflow-wrap: anywhere !important;
+    word-break: break-word;
+}
+
+/* 卡片间距统一：既不过挤也不空 */
+#cookieModal .settings-tab-panel {
+    flex-direction: column;
+    gap: 12px;
+}
+
+#cookieModal .settings-tab-panel[hidden] {
+    display: none !important;
+}
+
+#cookieModal .setting-item {
+    padding: 14px 16px;
+}
+
+#cookieModal .setting-hint {
+    margin: 8px 0 0;
+    line-height: 1.65;
+}
+/* 按钮组的统一间距：成排按钮 8-10px，孤立主按钮不贴边 */
+#cookieModal .update-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+#cookieModal .update-summary-row .btn-pill {
+    margin: 0 !important;
+    flex: 0 0 auto;
+}
+
+#cookieModal .update-summary-text {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+
+#cookieModal #setting-update-status-text {
+    margin: 6px 0 0 !important;
+}
+
+#cookieModal .update-summary-card .setting-toggle {
+    margin-top: 12px;
+}
+
+#cookieModal .selfcheck-actions,
+#cookieModal .cookie-actions,
+#cookieModal .cookie-health-actions,
+#cookieModal .download-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+#cookieModal .setting-item > .btn-pill,
+#cookieModal .setting-item > button.btn-pill {
+    margin-top: 10px;
+}
+/* 不可选音质档位的可读性：0.56 透明度过低，抬到 0.8 并把字加深 */
+.audio-quality-choice.is-disabled {
+    opacity: 0.8 !important;
+}
+
+.audio-quality-choice.is-disabled span {
+    color: #4b5563 !important;
+    background: rgba(148, 163, 184, 0.16) !important;
+}
+
+html[data-theme="dark"] .audio-quality-choice.is-disabled span {
+    color: #b7c3d4 !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+/* 开关项说明对齐标题：说明文字缩进到开关标题左侧，形成清晰的层级 */
+#cookieModal .setting-item > .setting-toggle {
+    align-items: flex-start;
+}
+
+#cookieModal .setting-item > .setting-toggle + .setting-hint {
+    margin-left: 52px !important;
+    margin-top: 8px !important;
+    line-height: 1.6 !important;
+}
+
+/* 同一张卡里连续多个开关之间留出统一间距 */
+#cookieModal .setting-item > .setting-toggle + .setting-toggle {
+    margin-top: 12px;
+}
+
+/* 开关标题允许换行，不被压扁 */
+#cookieModal .setting-item > .setting-toggle .setting-toggle-text {
+    line-height: 1.45;
+}
+/* 关闭态开关轨道：浅色下加深一点并描边，深色下用半透明白，避免只剩一个圆点 */
+html #cookieModal .setting-toggle input:not(:checked) + .setting-switch {
+    background: #d2d9e6 !important;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="dark"] #cookieModal .setting-toggle input:not(:checked) + .setting-switch {
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+}
+/* 音质档位等宽栅格：按 4 列均分，换行后不会在行尾留下缺口 */
+#cookieModal .audio-quality-choice-group {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)) !important;
+    gap: 8px !important;
+    width: 100%;
+}
+
+#cookieModal .audio-quality-choice-group .audio-quality-choice {
+    display: block;
+    min-width: 0;
+}
+
+#cookieModal .audio-quality-choice-group .audio-quality-choice > span {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: -0.1px;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.35;
+    min-height: 34px;
+    padding: 6px 8px;
+    box-sizing: border-box;
+}
+
+/* 不可用档位保留位置但降低存在感，避免整行被拆散 */
+#cookieModal .audio-quality-choice-group .audio-quality-choice.is-disabled {
+    opacity: 0.72 !important;
+}
+/* 设置卡内呼吸感：标题与首个开关、开关与说明、说明与下一个开关之间留出统一间距 */
+#cookieModal .setting-item > .settings-section-heading {
+    margin-bottom: 12px;
+}
+
+#cookieModal .setting-item > .setting-hint {
+    font-size: 12px;
+    line-height: 1.65;
+    margin-top: 7px;
+    margin-bottom: 0;
+}
+
+#cookieModal .setting-item > .setting-hint + .setting-toggle {
+    margin-top: 16px;
+}
+
+#cookieModal .setting-item > .setting-toggle + .setting-hint {
+    margin-top: 7px;
+}
+
+#cookieModal .setting-item > .setting-hint + .setting-hint {
+    margin-top: 6px;
+}
+/* 均衡器滑块与重置按钮 */
+#cookieModal .fx-eq-toolbar {
+    gap: 10px;
+    row-gap: 8px;
+    align-items: center;
+}
+
+#cookieModal .fx-eq-reset {
+    margin-left: auto;
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+}
+
+#cookieModal .fx-eq-bands {
+    padding: 12px 8px 8px;
+    background: #f8fafc;
+    border: 1px solid #edf1f7;
+    border-radius: 12px;
+}
+
+#cookieModal .fx-eq-band {
+    gap: 6px;
+}
+
+#cookieModal .fx-eq-band input[type="range"] {
+    height: 92px;
+}
+
+#cookieModal .fx-eq-value {
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+}
+
+#cookieModal .fx-eq-band em {
+    color: #7b8794;
+    font-size: 10.5px;
+}
+
+html[data-theme="dark"] #cookieModal .fx-eq-bands {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] #cookieModal .fx-eq-value {
+    color: #cbd5e1;
+}
+/* 播放清单弹层排版：标题更清晰、行高更舒展、移除按钮视觉收敛 */
+.aplayer .playback-queue-toolbar {
+    gap: 12px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e8edf4;
+}
+
+.aplayer .playback-queue-count {
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.aplayer .playback-queue-clear {
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+}
+
+.aplayer .aplayer-list { max-height: 58vh; }
+
+.aplayer .aplayer-list ol {
+    overflow-y: auto;
+}
+
+.aplayer .aplayer-list ol li {
+    min-height: 42px;
+    padding: 9px 46px 9px 14px;
+    line-height: 1.35;
+    border-bottom: 1px solid #f1f5f9;
+    transition: background 0.15s ease;
+}
+
+.aplayer .aplayer-list ol li:last-child { border-bottom: 0; }
+
+.aplayer .aplayer-list-index {
+    min-width: 18px;
+    color: #94a3b8;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.aplayer .aplayer-list-title { font-size: 12.5px; }
+
+.aplayer .aplayer-list-author {
+    font-size: 11.5px;
+    color: #7c8797;
+    margin-right: 30px;
+}
+
+.aplayer .aplayer-list ol li.aplayer-list-light .aplayer-list-title { font-weight: 600; }
+
+.aplayer .playback-remove-track {
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.aplayer .aplayer-list ol li:hover .playback-remove-track,
+.aplayer .playback-remove-track:focus-visible {
+    opacity: 1;
+}
+
+html[data-theme="dark"] .aplayer .playback-queue-toolbar {
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme="dark"] .aplayer .playback-queue-count { color: #e2e8f0; }
+
+html[data-theme="dark"] .aplayer .aplayer-list ol li { border-bottom-color: rgba(255, 255, 255, 0.06); }
+
+html[data-theme="dark"] .aplayer .aplayer-list-author { color: #9aa8b8; }
+/* ================= 界面质感：氛围光 / 卡片层次 / 磨砂播放条 =================
+   目标：不加结构、不改间距，只让页面有光感、主次和呼吸。
+   性能：光斑是静态渐变、只画一次；模糊只用于底部播放条。 */
+
+body { position: relative; }
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(46% 38% at 6% 2%, rgba(var(--primary-rgb), 0.17), transparent 70%),
+        radial-gradient(42% 34% at 97% 16%, rgba(var(--primary-rgb), 0.10), transparent 72%),
+        radial-gradient(54% 40% at 52% 100%, rgba(var(--primary-rgb), 0.06), transparent 76%);
+}
+
+html[data-theme="dark"] body::before {
+    background:
+        radial-gradient(48% 40% at 4% 0%, rgba(var(--primary-rgb), 0.24), transparent 70%),
+        radial-gradient(44% 36% at 99% 20%, rgba(var(--primary-rgb), 0.15), transparent 72%),
+        radial-gradient(56% 42% at 50% 100%, rgba(var(--primary-rgb), 0.08), transparent 78%);
+}
+
+.container { position: relative; z-index: 1; }
+
+/* 卡片：边缘描边 + 两层投影，形成"浮起"的层次；hover 只加深不位移，避免抖动 */
+.song-card {
+    border-color: rgba(15, 23, 42, 0.055) !important;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.045),
+        0 10px 24px -16px rgba(15, 23, 42, 0.28) !important;
+}
+
+.song-card:hover {
+    border-color: rgba(var(--primary-rgb), 0.30) !important;
+    box-shadow:
+        0 2px 6px rgba(15, 23, 42, 0.05),
+        0 18px 34px -18px rgba(15, 23, 42, 0.34),
+        0 0 0 1px rgba(var(--primary-rgb), 0.12) !important;
+}
+
+html[data-theme="dark"] .song-card {
+    border-color: rgba(148, 163, 184, 0.14) !important;
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.35),
+        0 12px 26px -16px rgba(0, 0, 0, 0.65) !important;
+}
+
+html[data-theme="dark"] .song-card:hover {
+    border-color: rgba(var(--primary-rgb), 0.42) !important;
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.4),
+        0 20px 38px -20px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(var(--primary-rgb), 0.22) !important;
+}
+
+/* 封面圆角与卡片呼应 */
+.cover-wrapper { border-radius: 12px !important; }
+.cover-wrapper img { transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.song-card:hover .cover-wrapper img { transform: scale(1.045); }
+
+/* 底部播放条：半透明磨砂，内容从下面经过时被虚化 */
+.aplayer.aplayer-fixed .aplayer-body {
+    background: rgba(255, 255, 255, 0.82) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    backdrop-filter: blur(18px) saturate(1.35);
+    box-shadow:
+        0 -12px 32px -20px rgba(15, 23, 42, 0.42),
+        inset 0 1px 0 rgba(255, 255, 255, 0.65) !important;
+}
+
+html[data-theme="dark"] .aplayer.aplayer-fixed .aplayer-body {
+    background: rgba(16, 23, 36, 0.80) !important;
+    box-shadow:
+        0 -12px 32px -20px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(148, 163, 184, 0.10) !important;
+}
+
+/* 播放清单弹层同步磨砂，保持与播放条一致的材质 */
+.aplayer.aplayer-fixed .aplayer-list {
+    background: rgba(255, 255, 255, 0.86) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+}
+
+html[data-theme="dark"] .aplayer.aplayer-fixed .aplayer-list {
+    background: rgba(16, 23, 36, 0.88) !important;
+}
+/* ================= 悬浮歌词：浮在播放条上方，读得清，清单打开即收起 ================= */
+.karaoke-lyrics,
+.karaoke-lyrics[data-fallback="true"] {
+    left: 24px !important;
+    right: auto !important;
+    bottom: calc(var(--lyric-bar-offset, 96px) + 12px) !important;
+    transform: none !important;
+    width: min(620px, calc(100vw - 96px)) !important;
+    text-align: left !important;
+    z-index: 9000 !important;
+    pointer-events: none !important;
+}
+
+html[data-lyric-bar-align="center"] .karaoke-lyrics {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    text-align: center !important;
+    width: min(720px, calc(100vw - 96px)) !important;
+}
+
+html[data-lyric-bar-align="right"] .karaoke-lyrics {
+    left: auto !important;
+    right: 24px !important;
+    transform: none !important;
+    text-align: right !important;
+}
+
+.karaoke-lyrics .karaoke-lyrics-body {
+    background: rgba(255, 255, 255, 0.93) !important;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 10px 28px -16px rgba(15, 23, 42, 0.38) !important;
+    padding: 10px 18px !important;
+    border-radius: 14px !important;
+}
+
+html[data-theme="dark"] .karaoke-lyrics .karaoke-lyrics-body {
+    background: rgba(16, 23, 36, 0.88) !important;
+    border-color: rgba(148, 163, 184, 0.14);
+    box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* 底衬变实之后不再需要描边字：未播放深色字、已播放主题色，两种主题都清楚 */
+.karaoke-lyrics .karaoke-word-base {
+    color: #1b2434 !important;
+    text-shadow: none !important;
+}
+
+.karaoke-lyrics .karaoke-word-fill {
+    color: var(--primary-color) !important;
+    text-shadow: none !important;
+}
+
+html[data-theme="dark"] .karaoke-lyrics .karaoke-word-base { color: #eef3fb !important; }
+
+/* 打开播放清单时收起歌词，避免两层叠在一起 */
+body.karaoke-playlist-open .karaoke-lyrics { display: none !important; }
+/* ================= 歌词向上吐出 ================= */
+.karaoke-lyrics .karaoke-lyrics-body {
+    position: relative;
+    display: flex !important;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 84px;
+    max-height: 168px;
+    overflow: hidden !important;
+}
+
+/* 当前句：从下方升起 */
+.karaoke-lyrics .karaoke-group.active {
+    display: block !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    animation: karaokeRiseUp 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* 上一句：向上飘走并淡出，不占高度，避免窗口抖动 */
+.karaoke-lyrics .karaoke-group.leaving {
+    display: block !important;
+    height: auto !important;
+    margin: 0 !important;
+    position: absolute !important;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0;
+    pointer-events: none;
+    overflow: visible !important;
+    animation: karaokeLeaveUp 0.3s ease-out both;
+}
+
+@keyframes karaokeRiseUp {
+    from { opacity: 0; transform: translateY(22px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes karaokeLeaveUp {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-26px); }
+}
+/* 播放条上方的浮层按钮：锚定在播放条顶部，播放列表开合时不跟着位移 */
+.aplayer.aplayer-fixed .playmode-toggle-btn,
+.aplayer.aplayer-fixed .player-track-actions,
+.aplayer.aplayer-fixed .player-speed-wrap {
+    position: fixed !important;
+    top: auto !important;
+    bottom: calc(100vh - var(--player-bar-top, 600px) + 6px) !important;
+}
+.aplayer.aplayer-fixed .playmode-toggle-btn {
+    left: 17px !important;
+    height: 28px;
+}
+.aplayer.aplayer-fixed .playmode-toggle-btn i {
+    font-size: 13px;
+    line-height: 1;
+}
+.aplayer.aplayer-fixed .player-track-actions {
+    left: 57px !important;
+    right: auto !important;
+    height: 28px;
+}
+.aplayer.aplayer-fixed .player-track-actions .player-track-action {
+    height: 28px;
+}
+.aplayer.aplayer-fixed .player-speed-wrap {
+    right: 12px !important;
+    left: auto !important;
+    height: 28px;
+}
+/* 三个浮层按钮：统一高度，保证完全平行 */
+.aplayer.aplayer-fixed .playmode-toggle-btn {
+    box-sizing: border-box;
+    height: 28px;
+    z-index: 1200;
+}
+.aplayer.aplayer-fixed .player-track-actions { z-index: 1200; }
+.aplayer.aplayer-fixed .player-speed-wrap { z-index: 1200; }
+/* 浮层按钮移到 body 后独立定位：高于播放器，跟随播放条顶部平滑移动 */
+.playmode-toggle-btn,
+.player-track-actions,
+.player-speed-wrap {
+    position: fixed !important;
+    top: auto !important;
+    bottom: calc(100vh - var(--player-bar-top, 600px) + 6px) !important;
+    z-index: 12000 !important;
+    transition: bottom 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.16s ease;
+}
+.playmode-toggle-btn { left: 17px !important; }
+.player-track-actions { left: 57px !important; right: auto !important; }
+.player-speed-wrap { right: 12px !important; left: auto !important; }
+
+body.player-floats-hidden .playmode-toggle-btn,
+body.player-floats-hidden .player-track-actions,
+body.player-floats-hidden .player-speed-wrap {
+    display: none !important;
+}
+/* 浮层按钮移出播放器后，样式不再依赖 .aplayer 前缀，这里补齐外观 */
+body > .playmode-toggle-btn {
+    width: 32px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--primary-strong);
+    border-radius: 6px;
+    background: var(--primary-color);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    box-sizing: border-box;
+    box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.3);
+}
+body > .playmode-toggle-btn i { font-size: 13px; line-height: 1; }
+body > .playmode-toggle-btn:hover { background: var(--primary-strong); }
+
+body > .player-track-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+}
+body > .player-track-actions .player-track-action {
+    width: 32px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    margin: 0;
+    border: 1px solid color-mix(in srgb, var(--primary-color) 24%, #e2e8f0);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.98);
+    color: var(--primary-deep);
+    font-size: 13px;
+    box-sizing: border-box;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
+body > .player-track-actions .player-track-action:hover:not(:disabled) {
+    background: var(--primary-faint);
+    border-color: var(--primary-light);
+}
+body > .player-track-actions .player-track-action[aria-disabled="true"] {
+    opacity: 0.42;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+html[data-theme="dark"] body > .player-track-actions .player-track-action {
+    background: rgba(28, 36, 50, 0.96);
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #dbe7f5;
+}
+/* 未呼出播放列表时隐藏列表/收藏/下载按钮，把画面让给歌词 */
+body:not(.player-list-floats) .playmode-toggle-btn,
+body:not(.player-list-floats) .player-track-actions {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+/* ================= 歌词接入设置（字体 / 字号 / 位置）+ 透明背景板 ================= */
+.karaoke-lyrics {
+    font-family: var(--lyric-font-family, inherit) !important;
+    font-size: var(--lyric-font-size, 21px) !important;
+}
+
+/* 位置：跟随「悬浮歌词位置」滑块，但不低于播放条顶部，避免压住播放条 */
+body.player-expanded .karaoke-lyrics {
+    bottom: max(
+        var(--lyric-bar-offset, 96px),
+        calc(100vh - var(--player-bar-top, 600px) + 10px)
+    ) !important;
+}
+
+/* 对齐方式跟随设置 */
+html[data-lyric-bar-align="left"] .karaoke-lyrics { text-align: left !important; }
+html[data-lyric-bar-align="center"] .karaoke-lyrics { text-align: center !important; }
+html[data-lyric-bar-align="right"] .karaoke-lyrics { text-align: right !important; }
+
+/* 背景板透明：去掉白/深底、描边、阴影和毛玻璃 */
+.karaoke-lyrics .karaoke-lyrics-body,
+html[data-theme="dark"] .karaoke-lyrics .karaoke-lyrics-body {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* 透明底之后靠柔光描边保证压在图片/深色区域上也看得清 */
+.karaoke-lyrics .karaoke-word-base {
+    text-shadow:
+        0 0 6px rgba(255, 255, 255, 0.95),
+        0 1px 3px rgba(255, 255, 255, 0.9),
+        0 -1px 3px rgba(255, 255, 255, 0.9) !important;
+}
+html[data-theme="dark"] .karaoke-lyrics .karaoke-word-base {
+    text-shadow:
+        0 0 8px rgba(0, 0, 0, 0.92),
+        0 1px 4px rgba(0, 0, 0, 0.85),
+        0 -1px 4px rgba(0, 0, 0, 0.85) !important;
+}
+/* ================= 歌词接入设置（字体 / 字号 / 位置）+ 透明背景板 ================= */
+.karaoke-lyrics {
+    font-family: var(--lyric-font-family, inherit) !important;
+    font-size: var(--lyric-font-size, 21px) !important;
+}
+
+/* 位置：跟随「悬浮歌词位置」滑块，但不低于播放条顶部，避免压住播放条 */
+body.player-expanded .karaoke-lyrics {
+    bottom: max(
+        var(--lyric-bar-offset, 96px),
+        calc(100vh - var(--player-bar-top, 600px) + 10px)
+    ) !important;
+}
+
+/* 对齐方式跟随设置 */
+html[data-lyric-bar-align="left"] .karaoke-lyrics { text-align: left !important; }
+html[data-lyric-bar-align="center"] .karaoke-lyrics { text-align: center !important; }
+html[data-lyric-bar-align="right"] .karaoke-lyrics { text-align: right !important; }
+
+/* 背景板透明：去掉白/深底、描边、阴影和毛玻璃 */
+.karaoke-lyrics .karaoke-lyrics-body,
+html[data-theme="dark"] .karaoke-lyrics .karaoke-lyrics-body {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+/* 透明底之后靠柔光描边保证压在图片/深色区域上也看得清 */
+.karaoke-lyrics .karaoke-word-base {
+    text-shadow:
+        0 0 6px rgba(255, 255, 255, 0.95),
+        0 1px 3px rgba(255, 255, 255, 0.9),
+        0 -1px 3px rgba(255, 255, 255, 0.9) !important;
+}
+html[data-theme="dark"] .karaoke-lyrics .karaoke-word-base {
+    text-shadow:
+        0 0 8px rgba(0, 0, 0, 0.92),
+        0 1px 4px rgba(0, 0, 0, 0.85),
+        0 -1px 4px rgba(0, 0, 0, 0.85) !important;
+}
+/* ================= 歌词三行视图：上一句 / 这一句 / 下一句 ================= */
+.karaoke-lyrics .karaoke-lyrics-body {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 2px;
+    min-height: 96px !important;
+    max-height: 160px !important;
+    overflow: hidden !important;
+    will-change: transform;
+}
+.karaoke-lyrics .karaoke-group {
+    display: none !important;
+    height: auto !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    opacity: 0;
+    animation: none !important;
+}
+.karaoke-lyrics .karaoke-group.karaoke-visible {
+    display: block !important;
+    opacity: 1;
+}
+.karaoke-lyrics .karaoke-group.karaoke-prev,
+.karaoke-lyrics .karaoke-group.karaoke-next {
+    opacity: 0.5;
+}
+/* 悬浮歌词位置 = 距播放器高度（叠加在播放条顶部之上） */
+body.player-expanded .karaoke-lyrics {
+    bottom: calc(
+        100vh - var(--player-bar-top, 600px) + var(--lyric-bar-offset, 12px)
+    ) !important;
+}
+/* 左右控制：歌词块始终与播放器同宽，文字只在播放器范围内左右对齐 */
+body.player-expanded .karaoke-lyrics {
+    left: var(--lyric-anchor-left, 0px) !important;
+    right: auto !important;
+    width: var(--lyric-anchor-width, 100%) !important;
+    max-width: var(--lyric-anchor-width, 100%) !important;
+    transform: none !important;
+}
+.karaoke-lyrics .karaoke-lyrics-body {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+}
+/* 播放速度按钮紧跟在「下载当前歌曲」右侧，并与三个按钮同进同退 */
+.player-speed-wrap {
+    left: calc(57px + 32px + 6px + 32px + 6px) !important;
+    right: auto !important;
+}
+.player-speed-btn {
+    height: 28px !important;
+}
+body:not(.player-list-floats) .player-speed-wrap {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+/* 播放器自带歌词：挂到 body 层，贴在播放条上方，只显示三行（上一句 / 这一句 / 下一句） */
+body > .aplayer-lrc {
+    display: block !important;
+    position: fixed !important;
+    left: var(--lyric-anchor-left, 0px) !important;
+    right: auto !important;
+    width: var(--lyric-anchor-width, 100vw) !important;
+    bottom: calc(100vh - var(--player-bar-top, 100vh) + var(--lyric-bar-offset, 12px) + 8px) !important;
+    height: calc(var(--lyric-font-size, 24px) * 5) !important;
+    max-height: calc(var(--lyric-font-size, 24px) * 5) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 6px !important;
+    box-sizing: border-box !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    z-index: 9990 !important;
+    transition: bottom 0.16s ease !important;
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+}
+body > .aplayer-lrc:before,
+body > .aplayer-lrc:after {
+    display: none !important;
+}
+/* 播放器自带「显示或隐藏歌词」按钮：关闭时整块收起 */
+body > .aplayer-lrc.aplayer-lrc-hide {
+    display: none !important;
+    height: 0 !important;
+}
+/* 展开播放清单时，歌词整体让位隐藏 */
+body.player-list-floats .aplayer-lrc,
+body.player-floats-hidden .aplayer-lrc {
+    display: none !important;
+}
+body > .aplayer-lrc .aplayer-lrc-contents {
+    padding: 0 !important;
+    background: transparent !important;
+}
+body > .aplayer-lrc p {
+    height: auto !important;
+    font-family: var(--lyric-font-family) !important;
+    min-height: 0 !important;
+    color: #4b5a6b !important;
+    opacity: var(--lyric-opacity, 0.88) !important;
+    font-size: var(--lyric-font-size, 24px) !important;
+    line-height: 1.5 !important;
+    margin: 0 !important;
+    padding: 2px 0 !important;
+    transform: none !important;
+    text-shadow: none !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    transition: opacity 0.2s ease, color 0.2s ease !important;
+}
+html[data-theme="dark"] body > .aplayer-lrc p {
+    color: #d3dced !important;
+    opacity: var(--lyric-opacity, 0.88) !important;
+}
+body > .aplayer-lrc p.aplayer-lrc-current {
+    color: var(--primary-color) !important;
+    opacity: min(1, calc(var(--lyric-opacity, 0.88) + 0.1)) !important;
+    font-size: var(--lyric-font-size, 24px) !important;
+    font-weight: 800 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+}
+html[data-theme="dark"] body > .aplayer-lrc p.aplayer-lrc-current {
+    color: var(--primary-light, #7fb2ff) !important;
+}
+/* 播放清单：工具条 + 整行列表各自占位，滚到底时最后一行完整露出，底部与播放条留出间距 */
+.aplayer.aplayer-fixed .aplayer-list {
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: min(58vh, calc(59px + 43px * 6 + 8px)) !important;
+}
+.aplayer.aplayer-fixed .aplayer-list ol {
+    flex: 1 1 auto;
+    min-height: 0;
+    /* 留出末行自带的下外边距，滚到底时最后一行完整露出 */
+    padding-bottom: 8px !important;
+}
+body > .aplayer-lrc .aplayer-lrc-contents {
+    transition: transform 0.26s ease !important;
+    will-change: transform !important;
+}
+/* Cookie 体检：默认只列出 3 项，其余收纳 */
+.cookie-health-toggle {
+    display: block;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px dashed rgba(15, 23, 42, 0.14);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--primary-color);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+.cookie-health-toggle:hover {
+    background: rgba(0, 122, 255, 0.06);
+    border-color: rgba(0, 122, 255, 0.35);
+}
+html[data-theme="dark"] .cookie-health-toggle {
+    border-color: rgba(255, 255, 255, 0.16);
 }

@@ -280,6 +280,34 @@ func TestUtilityModalsShareCompactStructure(t *testing.T) {
 	}
 }
 
+func TestSettingsModalHasAppearanceWindowTab(t *testing.T) {
+	content, err := templateFS.ReadFile("templates/partials/modals.html")
+	if err != nil {
+		t.Fatalf("ReadFile(modals.html): %v", err)
+	}
+	modals := string(content)
+	for _, want := range []string{
+		`data-settings-tab="appearance"`,
+		`id="settings-panel-appearance"`,
+		`id="setting-ui-scale"`,
+		`id="setting-toolbar-labels"`,
+		`id="setting-blur-behavior"`,
+		`id="setting-window-opacity"`,
+		`id="setting-close-to-tray"`,
+		`id="setting-start-minimized"`,
+	} {
+		if !strings.Contains(modals, want) {
+			t.Fatalf("appearance panel missing %q", want)
+		}
+	}
+	// 外观相关的重复设置应集中到新标签页，常规里不再保留第二份。
+	if strings.Count(modals, `id="setting-theme-mode"`) != 1 {
+		t.Fatal("theme mode select must exist exactly once (appearance tab)")
+	}
+	if strings.Count(modals, `id="setting-close-to-tray"`) != 1 {
+		t.Fatal("close-to-tray toggle must exist exactly once (appearance tab)")
+	}
+}
 func TestAjaxNavigationRefreshesRightToolbarMarkup(t *testing.T) {
 	content, err := templateFS.ReadFile("templates/static/js/app.js")
 	if err != nil {
@@ -475,11 +503,13 @@ func TestSettingsModalIncludesDownloadDirPresets(t *testing.T) {
 		`id="setting-download-lyrics-to-local"`,
 		`id="setting-download-filename-template"`,
 		`id="setting-auto-cache-on-play"`,
-		`id="setting-floating-lyrics"`,
+		`id="setting-lyric-opacity"`,
+		`id="setting-lyric-offset-x"`,
+		`id="setting-lyric-bar-offset"`,
 		`id="setting-auto-switch-invalid-sources"`,
 		`id="setting-soda-client-dir"`,
 		`onclick="openAboutAppModal()"`,
-		`关于 Soda Music Downloader`,
+		`关于与更新`,
 		`class="cookie-item setting-item setting-link-row"`,
 		`setting-link-icon`,
 		`setting-link-title`,
@@ -505,7 +535,6 @@ func TestSettingsModalIncludesDownloadDirPresets(t *testing.T) {
 		`name="setting-github-proxy-url"`,
 		`onclick="testGithubProxy()"`,
 		`onclick="checkAppUpdate({ showNoUpdate: true })"`,
-		`id="setting-auto-check-update"`,
 		`id="updateRepoUrlInput"`,
 		`id="updateGithubProxyEnabled"`,
 		`name="update-github-proxy-url"`,
@@ -558,8 +587,11 @@ func TestSettingsModalOpensBeforeConfigRequestsFinish(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile(modals.html): %v", err)
 	}
-	if !strings.Contains(string(modalContent), `id="settings-save-button"`) {
-		t.Fatal("settings modal missing stable save button id")
+	if !strings.Contains(string(modalContent), `id="settings-autosave-status"`) {
+		t.Fatal("settings modal missing autosave status element")
+	}
+	if strings.Contains(string(modalContent), `id="settings-save-button"`) {
+		t.Fatal("settings modal should save automatically, save button must be gone")
 	}
 }
 
@@ -624,8 +656,8 @@ func TestInspectQueueUsesAdaptivePerSourceLimitingAndIsCancelable(t *testing.T) 
 	js := string(content)
 	for _, want := range []string{
 		`const INSPECT_REQUEST_DELAY_MS = 20;`,
-		`const INSPECT_MAX_CONCURRENCY = 50;`,
-		`const INSPECT_SOURCE_MAX_CONCURRENCY = 32;`,
+		`const INSPECT_MAX_CONCURRENCY = 6;`,
+		`const INSPECT_SOURCE_MAX_CONCURRENCY = 6;`,
 		`const INSPECT_SOURCE_MIN_CONCURRENCY = 4;`,
 		`const inspectActiveRequests = new Map();`,
 		`inspectActiveRequests.size < INSPECT_MAX_CONCURRENCY`,
@@ -679,7 +711,6 @@ func TestAppUpdateModalIsAboutOnly(t *testing.T) {
 		`onclick="openLatestUpdatePage('download')"`,
 		`onchange="applyUpdateProxyVisibility()"`,
 		`installUpdateFromModal`,
-		`appUpdateInstallBtn`,
 		`重新检查`,
 		`前往 GitHub 下载`,
 		`从文件安装`,

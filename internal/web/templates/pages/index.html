@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="{{.Root}}/style.css">
     <link rel="stylesheet" href="{{.Root}}/videogen.css">
     <link rel="stylesheet" href="{{.Root}}/ios.css">
+    <link rel="stylesheet" href="{{.Root}}/themes/nord.css">
+    <link rel="stylesheet" href="{{.Root}}/themes/catppuccin-mocha.css">
     
     <link rel="stylesheet" href="{{.Root}}/vendor/aplayer/APlayer.min.css">
     <link rel="stylesheet" href="{{.Root}}/vendor/fontawesome/css/all.min.css">
@@ -24,6 +26,9 @@
     </button>
     <!-- 功能按钮组 -->
     <div class="rt-btn" onclick="openSystemConfig()" title="系统配置"><i class="fa-solid fa-gear"></i></div>
+    <button type="button" id="theme-quick-toggle" class="rt-btn rt-btn-theme" onclick="toggleThemeQuick()" title="切换到深色模式" aria-label="切换到深色模式" aria-pressed="false">
+        <i class="fa-solid fa-moon" aria-hidden="true"></i>
+    </button>
     <button type="button" id="scheduled-playback-toolbar-button" class="rt-btn rt-btn-scheduled-playback" onclick="openScheduledPlaybackModal()" title="定时停止" aria-label="定时停止" aria-haspopup="dialog" aria-controls="scheduledPlaybackModal">
         <i class="fa-solid fa-stopwatch" aria-hidden="true"></i>
         <span id="scheduled-playback-toolbar-badge" class="rt-scheduled-badge" aria-hidden="true" hidden></span>

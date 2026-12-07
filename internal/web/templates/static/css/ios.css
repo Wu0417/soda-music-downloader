@@ -21,7 +21,7 @@
     --bg-color: #F2F2F7;
     --card-bg: #FFFFFF;
     --text-main: #1C1C1E;
-    --text-sub: #8E8E93;
+    --text-sub: #5B6779;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
     --shadow-active: 0 10px 24px rgba(0, 0, 0, 0.08);
     --lyric-highlight-color: #007AFF;
@@ -47,7 +47,7 @@ html[data-theme="dark"] {
     --bg-color: #000000;
     --card-bg: #1C1C1E;
     --text-main: #F2F2F7;
-    --text-sub: #8E8E93;
+    --text-sub: #A6B3C6;
     --ios-sep: #38383A;
     --ios-fill: #1C1C1E;
 }
@@ -577,4 +577,73 @@ html[data-theme="dark"] .aplayer.aplayer-fixed { background: rgba(28, 28, 30, 0.
 .source-checkbox:focus-visible + .source-card {
     outline: none !important;
     box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.18) !important;
+}
+/* ================= 界面质感：分组列表的层次与呼吸 =================
+   保持 iOS 分组列表结构不变，只补上"白卡浮在浅灰上"的层次、
+   行的 hover 反馈和更松的行距，避免整页一片同色。 */
+
+.result-list {
+    border: 1px solid rgba(15, 23, 42, 0.05) !important;
+    box-shadow:
+        0 1px 2px rgba(15, 23, 42, 0.04),
+        0 20px 36px -26px rgba(15, 23, 42, 0.38) !important;
+}
+
+html[data-theme="dark"] .result-list {
+    border-color: rgba(148, 163, 184, 0.13) !important;
+    box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.45),
+        0 22px 38px -26px rgba(0, 0, 0, 0.8) !important;
+}
+
+.song-card {
+    border-bottom-color: rgba(60, 60, 67, 0.075) !important;
+    padding: 13px 14px !important;
+    transition: background-color 0.16s ease, border-left-color 0.16s ease !important;
+}
+
+html[data-theme="dark"] .song-card {
+    border-bottom-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+/* hover：主题色淡底 + 左侧指示条渐亮，给出明确的行级反馈 */
+.song-card:hover {
+    background: rgba(var(--primary-rgb), 0.055) !important;
+    border-left-color: rgba(var(--primary-rgb), 0.55) !important;
+}
+
+html[data-theme="dark"] .song-card:hover {
+    background: rgba(var(--primary-rgb), 0.10) !important;
+    border-left-color: rgba(var(--primary-rgb), 0.65) !important;
+}
+
+.song-card.playing-active:hover {
+    background: rgba(var(--primary-rgb), 0.09) !important;
+}
+
+/* 封面圆角与整页 16px 的圆角语言对齐 */
+.cover-wrapper { border-radius: 10px !important; }
+/* 收起播放器时不显示悬浮歌词 */
+body:not(.player-expanded) .karaoke-lyrics {
+    display: none !important;
+}
+/* 歌词贴合播放器：宽度、左边距、底部间距都跟随播放器实际尺寸 */
+body.player-expanded .karaoke-lyrics,
+body.player-expanded .karaoke-lyrics[data-fallback="true"] {
+    left: var(--lyric-anchor-left, 12px) !important;
+    right: auto !important;
+    width: var(--lyric-anchor-width, calc(100vw - 24px)) !important;
+    max-width: var(--lyric-anchor-width, calc(100vw - 24px)) !important;
+    bottom: var(--lyric-anchor-bottom, 108px) !important;
+    transform: none !important;
+    text-align: left !important;
+}
+/* 悬浮歌词定位最终规则：与播放器同宽，位置 = 距播放器高度（放在 ios.css 末尾以覆盖早前规则） */
+body.player-expanded .karaoke-lyrics {
+    left: var(--lyric-anchor-left, 0px) !important;
+    right: auto !important;
+    width: var(--lyric-anchor-width, 100%) !important;
+    max-width: var(--lyric-anchor-width, 100%) !important;
+    bottom: calc(100vh - var(--player-bar-top, 600px) + var(--lyric-bar-offset, 12px)) !important;
+    transform: none !important;
 }

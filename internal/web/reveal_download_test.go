@@ -138,7 +138,7 @@ func TestResolveDownloadFileAcceptsSavedPathRelativeToWorkingDirectory(t *testin
 	}
 	rootRelative, err := filepath.Rel(cwd, root)
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("temp dir is on another volume: %v", err)
 	}
 	savedPathRelative, err := filepath.Rel(cwd, savedPath)
 	if err != nil {
@@ -190,7 +190,7 @@ func TestRevealQueuedDownloadFileSelectsSavedFile(t *testing.T) {
 	}
 	downloadDirRelative, err := filepath.Rel(cwd, downloadDir)
 	if err != nil {
-		t.Fatal(err)
+		t.Skipf("temp dir is on another volume: %v", err)
 	}
 	savedPathRelative, err := filepath.Rel(cwd, savedPath)
 	if err != nil {

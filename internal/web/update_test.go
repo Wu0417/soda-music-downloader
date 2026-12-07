@@ -1,8 +1,8 @@
 package web
 
 import (
+	"bytes"
 	"context"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -178,35 +178,73 @@ func TestUpdateDownloadCandidatesPreferProxyThenOriginThenMirrors(t *testing.T) 
 	}
 }
 
-func TestRaceUpdateDownloadPicksFastestCandidate(t *testing.T) {
-	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-time.After(6 * time.Second):
-			_, _ = w.Write([]byte("slow"))
-		case <-r.Context().Done():
-		}
-	}))
-	defer slow.Close()
-	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Length", "4")
-		_, _ = w.Write([]byte("fast"))
-	}))
-	defer fast.Close()
+const (
+	rankFastURL = "https://fast.example/Soda.Music.Downloader.exe"
+	rankSlowURL = "https://slow.example/Soda.Music.Downloader.exe"
+	rankDeadURL = "https://dead.example/Soda.Music.Downloader.exe"
+)
 
-	started := time.Now()
-	resp, source, _, err := raceUpdateDownload([]string{slow.URL, fast.URL})
-	if err != nil {
-		t.Fatalf("raceUpdateDownload error: %v", err)
+// TestRankUpdateCandidatesPrefersFastest 用可注入的探针结果校验排序规则：
+// 能测出带宽的按带宽降序，测不出带宽（speed<=0）的被剔除。
+func TestRankUpdateCandidatesPrefersFastest(t *testing.T) {
+	original := updateProbeFn
+	t.Cleanup(func() { updateProbeFn = original })
+
+	speeds := map[string]int64{
+		rankFastURL: 8 << 20,
+		rankSlowURL: 1 << 20,
+		rankDeadURL: 0,
 	}
-	defer resp.Body.Close()
-	if elapsed := time.Since(started); elapsed > 2*time.Second {
-		t.Fatalf("race took %v, want it to return on the fast candidate", elapsed)
+	updateProbeFn = func(target string) updateCandidate {
+		return updateCandidate{url: target, speed: speeds[target]}
 	}
-	if source != fast.URL {
-		t.Fatalf("source = %q, want fast candidate", source)
+
+	ranked := rankUpdateCandidates([]string{rankSlowURL, rankDeadURL, rankFastURL})
+	if len(ranked) != 2 {
+		t.Fatalf("ranked = %d, want 2 (dead candidate dropped)", len(ranked))
 	}
-	body, _ := io.ReadAll(resp.Body)
-	if string(body) != "fast" {
-		t.Fatalf("body = %q, want fast", body)
+	if ranked[0].url != rankFastURL {
+		t.Fatalf("fastest = %q, want %q", ranked[0].url, rankFastURL)
+	}
+	if ranked[1].url != rankSlowURL {
+		t.Fatalf("second = %q, want %q", ranked[1].url, rankSlowURL)
+	}
+	for _, slower := range ranked[1:] {
+		if slower.speed >= ranked[0].speed {
+			t.Fatalf("speed order wrong: %d >= %d", slower.speed, ranked[0].speed)
+		}
+	}
+}
+
+// TestRankUpdateCandidatesFallsBackWhenAllProbesFail 全线路测不出速度时保留原顺序，交给下载阶段重试。
+func TestRankUpdateCandidatesFallsBackWhenAllProbesFail(t *testing.T) {
+	original := updateProbeFn
+	t.Cleanup(func() { updateProbeFn = original })
+	updateProbeFn = func(target string) updateCandidate { return updateCandidate{url: target} }
+
+	candidates := []string{rankSlowURL, rankFastURL}
+	ranked := rankUpdateCandidates(candidates)
+	if len(ranked) != len(candidates) {
+		t.Fatalf("ranked = %d, want %d", len(ranked), len(candidates))
+	}
+	for index, candidate := range candidates {
+		if ranked[index].url != candidate {
+			t.Fatalf("fallback order[%d] = %q, want %q", index, ranked[index].url, candidate)
+		}
+	}
+}
+
+// TestProbeUpdateCandidateMeasuresBandwidth 只验证真实探测能从本体服务量出正带宽，不与其它线路比快慢。
+func TestProbeUpdateCandidateMeasuresBandwidth(t *testing.T) {
+	payload := bytes.Repeat([]byte("x"), 192<<10)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(payload)
+	}))
+	defer server.Close()
+
+	probed := probeUpdateCandidate(server.URL)
+	if probed.speed <= 0 {
+		t.Fatalf("probe speed = %d, want > 0", probed.speed)
 	}
 }

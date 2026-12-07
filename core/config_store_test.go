@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -267,8 +268,15 @@ func TestWebSettingsDefaultAndPersist(t *testing.T) {
 		LyricFontFamily:          "pingfang",
 		LyricFontSize:            28,
 		ThemeMode:                DefaultThemeMode,
+		ThemePack:                DefaultThemePack,
 		AccentColor:              DefaultAccentColor,
 		LyricHighlightColor:      DefaultLyricHighlightColor,
+		UIScale:                  DefaultUIScale,
+		BlurBehavior:             DefaultBlurBehavior,
+		WindowOpacity:            DefaultWindowOpacity,
+		LyricBarOffset:           DefaultLyricBarOffset,
+		LyricBarAlign:            DefaultLyricBarAlign,
+		LyricOffsetX:             DefaultLyricOffsetX, 		LyricOpacity:             DefaultLyricOpacity,
 		// 未配置远程签名器时保持为空 = 使用本机签名器；空 Token 保存时保留已保存的值。
 		SodaSignerToken: "",
 	}
@@ -400,7 +408,7 @@ func TestWebSettingsLegacyPayloadUsesCurrentSwitchDefaults(t *testing.T) {
 	if got.ShortcutPlayPause != DefaultShortcutPlayPause || got.LyricFontFamily != DefaultLyricFontFamily || got.LyricFontSize != DefaultLyricFontSize {
 		t.Fatalf("legacy settings should receive playback setting defaults: %#v", got)
 	}
-	if got.ThemeMode != DefaultThemeMode || got.AccentColor != DefaultAccentColor || got.LyricHighlightColor != DefaultLyricHighlightColor {
+	if got.ThemeMode != DefaultThemeMode || !strings.EqualFold(got.AccentColor, DefaultAccentColor) || !strings.EqualFold(got.LyricHighlightColor, DefaultLyricHighlightColor) {
 		t.Fatalf("legacy settings should receive appearance defaults: %#v", got)
 	}
 	if got.DefaultAudioQuality != DefaultAudioQuality {

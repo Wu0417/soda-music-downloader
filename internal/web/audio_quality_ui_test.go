@@ -20,7 +20,7 @@ func TestCookieSaveSelectsHighestQualityAndKeepsSettingsOpen(t *testing.T) {
 		}
 	}
 
-	start := strings.Index(js, "async function saveCookies()")
+	start := strings.Index(js, "async function saveCookies(options = {})")
 	end := strings.Index(js, `window.addEventListener("scroll"`)
 	if start < 0 || end <= start {
 		t.Fatal("could not isolate saveCookies implementation")

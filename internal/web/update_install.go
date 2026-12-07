@@ -13,8 +13,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -321,24 +323,295 @@ func sourceHost(raw string) string {
 	return trimmed
 }
 
-// downloadForUpdate 把所有可用线路同时打出去抢响应头：
-// 国内直连 GitHub 资源域名经常直接挂住，串行等只会白等十几秒；
-// 谁先返回 200 就用谁的连接继续下载，其余连接立刻取消。
+const (
+	// updateProbeSize 每条线路先拉这么多字节用来测速，成本低又能反映真实带宽。
+	updateProbeSize = 192 << 10
+	// updateProbeTimeout 单条线路的测速上限，慢线不会拖住整体判断。
+	updateProbeTimeout = 7 * time.Second
+	// updatePartCount 最快线路上的并发分段数，多连接通常能明显抬高总带宽。
+	updatePartCount = 4
+	// updateMinPartSize 文件小于这个值时不值得分段，直接单连接下载。
+	updateMinPartSize = 4 << 20
+	// updateStallTimeout 某条连接这么久没有任何新数据就判定卡死并切线路。
+	updateStallTimeout = 15 * time.Second
+	// updateCandidateTimeout 单条连接的总时长上限，防止极小速度无限拖。
+	updateCandidateTimeout = 30 * time.Minute
+)
+
+type updateCandidate struct {
+	url   string
+	speed int64 // 探测到的字节/秒，0 表示探测失败
+}
+
+// probeUpdateCandidate 用 Range 拉一小段数据测真实带宽，
+// 光看谁先返回响应头会挑到「连得上但只有 20KB/s」的线路。
+func probeUpdateCandidate(target string) updateCandidate {
+	ctx, cancel := context.WithTimeout(context.Background(), updateProbeTimeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return updateCandidate{url: target}
+	}
+	req.Header.Set("User-Agent", "go-music-dl/"+core.AppVersion)
+	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", updateProbeSize-1))
+
+	started := time.Now()
+	resp, err := newUpdateHTTPClient().Do(req)
+	if err != nil {
+
+		return updateCandidate{url: target}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
+
+		return updateCandidate{url: target}
+	}
+
+	n, _ := io.Copy(io.Discard, io.LimitReader(resp.Body, updateProbeSize))
+	if n <= 0 {
+		return updateCandidate{url: target}
+	}
+	elapsed := time.Since(started).Nanoseconds()
+	if elapsed <= 0 {
+		// Windows 的计时器粒度约 1ms，极快线路会量出 0 时长：按下限代替，
+		// 让这类线路排到最前，而不是被当成不可用丢弃。
+		elapsed = 1
+	}
+	return updateCandidate{url: target, speed: n * int64(time.Second) / elapsed}
+}
+
+// updateProbeFn 可被测试替换，用来在同一条测速逻辑上做确定性断言。
+var updateProbeFn = probeUpdateCandidate
+
+// rankUpdateCandidates 并发测速并按实测带宽从高到低排序。
+func rankUpdateCandidates(candidates []string) []updateCandidate {
+	results := make([]updateCandidate, len(candidates))
+	var wg sync.WaitGroup
+	for index, candidate := range candidates {
+		wg.Add(1)
+		go func(index int, candidate string) {
+			defer wg.Done()
+			results[index] = updateProbeFn(candidate)
+		}(index, candidate)
+	}
+	wg.Wait()
+
+	ranked := make([]updateCandidate, 0, len(candidates))
+	for _, result := range results {
+		if result.speed > 0 {
+			ranked = append(ranked, result)
+		}
+	}
+	sort.SliceStable(ranked, func(a, b int) bool { return ranked[a].speed > ranked[b].speed })
+	if len(ranked) == 0 {
+		// 全都探测失败时保留原顺序兜底，让下载阶段再试一次。
+		for _, candidate := range candidates {
+			ranked = append(ranked, updateCandidate{url: candidate})
+		}
+	}
+	return ranked
+}
+
+// downloadForUpdate 先给所有线路测速，再用最快的那条多连接分段下载。
 func downloadForUpdate(rawURL string, expectedSize int64, proxyEnabled bool, proxyURL string) ([]byte, error) {
 	candidates := updateDownloadCandidates(rawURL, proxyEnabled, proxyURL)
 	if len(candidates) == 0 {
 		return nil, fmt.Errorf("没有可用的下载地址")
 	}
 
-	installProgress.setStage("connecting", 0)
-	resp, source, failures, err := raceUpdateDownload(candidates)
+	installProgress.setStage("probing", 0)
+	ranked := rankUpdateCandidates(candidates)
+	installProgress.setSource(1, ranked[0].url)
+
+	if expectedSize <= 0 || expectedSize < updateMinPartSize {
+		return downloadSingleStream(ranked, expectedSize)
+	}
+	return downloadParallel(ranked, expectedSize)
+}
+
+// downloadParallel 把文件切成若干段，用最快线路并发拉取，单段失败会自动换下一条线路。
+func downloadParallel(ranked []updateCandidate, total int64) ([]byte, error) {
+	parts := updatePartCount
+	if total/int64(parts) < 2<<20 {
+		parts = 2
+	}
+	data := make([]byte, total)
+
+	var written int64
+	installProgress.setStage("downloading", 0)
+	installProgress.progress(0, total, 0)
+	stop := make(chan struct{})
+	reportDone := make(chan struct{})
+	go func() {
+		defer close(reportDone)
+		ticker := time.NewTicker(150 * time.Millisecond)
+		defer ticker.Stop()
+		var last int64
+		lastAt := time.Now()
+		for {
+			select {
+			case <-stop:
+				return
+			case now := <-ticker.C:
+				current := atomic.LoadInt64(&written)
+				speed := int64(float64(current-last) / now.Sub(lastAt).Seconds())
+				last, lastAt = current, now
+				installProgress.progress(current, total, speed)
+			}
+		}
+	}()
+
+	chunk := total / int64(parts)
+	errs := make([]error, parts)
+	var wg sync.WaitGroup
+	for index := 0; index < parts; index++ {
+		start := int64(index) * chunk
+		end := start + chunk - 1
+		if index == parts-1 {
+			end = total - 1
+		}
+		wg.Add(1)
+		go func(index int, start, end int64) {
+			defer wg.Done()
+			errs[index] = downloadPart(ranked, start, end, data[start:end+1], &written)
+		}(index, start, end)
+	}
+	wg.Wait()
+	close(stop)
+	<-reportDone
+
+	for _, err := range errs {
+		if err != nil {
+			return nil, err
+		}
+	}
+	installProgress.progress(total, total, 0)
+	return data, nil
+}
+
+// downloadPart 下载一个字节区间，失败时按速度排名依次换线路重试。
+func downloadPart(ranked []updateCandidate, start, end int64, dst []byte, written *int64) error {
+	var lastErr error
+	for _, candidate := range ranked {
+		if err := fetchRange(candidate.url, start, end, dst, written); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("没有可用的下载线路")
+	}
+	return fmt.Errorf("分段 %d-%d 下载失败：%w", start, end, lastErr)
+}
+
+// fetchRange 取一个字节区间，并带头部停顿看门狗：长时间没有新数据就主动断开换线路。
+func fetchRange(target string, start, end int64, dst []byte, written *int64) error {
+	ctx, cancel := context.WithTimeout(context.Background(), updateCandidateTimeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "go-music-dl/"+core.AppVersion)
+	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+	req.Header.Set("Accept", "application/octet-stream")
+
+	resp, err := newUpdateHTTPClient().Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusPartialContent {
+		return fmt.Errorf("线路不支持分段（HTTP %d）", resp.StatusCode)
+	}
+
+	done := make(chan struct{})
+	defer close(done)
+	base := atomic.LoadInt64(written)
+	go func() {
+		ticker := time.NewTicker(3 * time.Second)
+		defer ticker.Stop()
+		var seen, idle int
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				current := int(atomic.LoadInt64(written) - base)
+				if current == seen {
+					idle++
+					if idle*3 >= int(updateStallTimeout.Seconds()) {
+						cancel()
+						return
+					}
+					continue
+				}
+				seen, idle = current, 0
+			}
+		}
+	}()
+
+	offset := 0
+	buf := make([]byte, 64<<10)
+	for offset < len(dst) {
+		n, readErr := resp.Body.Read(buf)
+		if n > 0 {
+			copy(dst[offset:], buf[:n])
+			offset += n
+			atomic.AddInt64(written, int64(n))
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			return readErr
+		}
+	}
+	if offset != len(dst) {
+		return fmt.Errorf("数据不完整（%d/%d 字节）", offset, len(dst))
+	}
+	return nil
+}
+
+// downloadSingleStream 单连接下载：文件太小或拿不到总大小时走这里，同样按速度排名换线路。
+func downloadSingleStream(ranked []updateCandidate, expectedSize int64) ([]byte, error) {
+	var lastErr error
+	for index, candidate := range ranked {
+		installProgress.setSource(index+1, candidate.url)
+		installProgress.setStage("downloading", 0)
+		data, err := fetchWhole(candidate.url, expectedSize)
+		if err == nil {
+			return data, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("没有可用的下载线路")
+	}
+	return nil, lastErr
+}
+
+func fetchWhole(target string, expectedSize int64) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), updateCandidateTimeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "go-music-dl/"+core.AppVersion)
+
+	resp, err := newUpdateHTTPClient().Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-
-	installProgress.setSource(len(failures)+1, source)
-	installProgress.setStage("downloading", 0)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
 
 	total := resp.ContentLength
 	if total <= 0 {
@@ -352,78 +625,10 @@ func downloadForUpdate(rawURL string, expectedSize int64, proxyEnabled bool, pro
 	}
 	written, err := copyUpdateBody(&buffer, resp.Body, total)
 	if err != nil {
-		return nil, fmt.Errorf("下载中断（%s）：%w", sourceHost(source), err)
+		return nil, err
 	}
 	installProgress.progress(written, total, 0)
 	return buffer.Bytes(), nil
-}
-
-type updateFetch struct {
-	index int
-	resp  *http.Response
-	url   string
-	err   error
-}
-
-// raceUpdateDownload 并发抢响应，返回第一个可用的 200 响应；
-// 拿到赢家后立刻取消其余请求，避免多份 30MB 同时占用带宽。
-func raceUpdateDownload(candidates []string) (*http.Response, string, []string, error) {
-	results := make(chan updateFetch, len(candidates))
-	cancels := make([]context.CancelFunc, len(candidates))
-
-	for index, candidate := range candidates {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-		cancels[index] = cancel
-		go func(index int, candidate string, ctx context.Context) {
-			req, err := http.NewRequestWithContext(ctx, http.MethodGet, candidate, nil)
-			if err != nil {
-				results <- updateFetch{index: index, url: candidate, err: err}
-				return
-			}
-			req.Header.Set("User-Agent", "go-music-dl/"+core.AppVersion)
-			req.Header.Set("Accept", "application/octet-stream")
-
-			resp, err := newUpdateHTTPClient().Do(req)
-			if err != nil {
-				results <- updateFetch{index: index, url: candidate, err: err}
-				return
-			}
-			if resp.StatusCode != http.StatusOK {
-				_ = resp.Body.Close()
-				results <- updateFetch{index: index, url: candidate, err: fmt.Errorf("HTTP %d", resp.StatusCode)}
-				return
-			}
-			results <- updateFetch{index: index, resp: resp, url: candidate}
-		}(index, candidate, ctx)
-	}
-
-	failures := make([]string, 0, len(candidates))
-	for i := 0; i < len(candidates); i++ {
-		result := <-results
-		if result.resp != nil {
-			for j, cancel := range cancels {
-				if j != result.index && cancel != nil {
-					cancel()
-				}
-			}
-			go func() {
-				for j := i + 1; j < len(candidates); j++ {
-					extra := <-results
-					if extra.resp != nil {
-						_ = extra.resp.Body.Close()
-					}
-				}
-			}()
-			return result.resp, result.url, failures, nil
-		}
-		failures = append(failures, fmt.Sprintf("%s：%s", sourceHost(result.url), strings.TrimSpace(result.err.Error())))
-	}
-	for _, cancel := range cancels {
-		if cancel != nil {
-			cancel()
-		}
-	}
-	return nil, "", failures, fmt.Errorf("所有下载线路都失败 —— %s", strings.Join(failures, "；"))
 }
 
 // copyUpdateBody 边下边报进度，最多每 120ms 刷新一次速度，避免刷屏。

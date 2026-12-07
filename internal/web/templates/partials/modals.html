@@ -13,23 +13,21 @@
                 <button type="button" id="settings-tab-general" class="settings-tab is-active" role="tab" aria-selected="true" aria-controls="settings-panel-general" data-settings-tab="general">
                     <i class="fa-solid fa-sliders"></i> 常规
                 </button>
+                <button type="button" id="settings-tab-appearance" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-appearance" data-settings-tab="appearance" tabindex="-1">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> 外观与窗口
+                </button>
                 <button type="button" id="settings-tab-download" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-download" data-settings-tab="download" tabindex="-1">
                     <i class="fa-solid fa-download"></i> 下载与同步
                 </button>
                 <button type="button" id="settings-tab-cookies" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-cookies" data-settings-tab="cookies" tabindex="-1">
                     <i class="fa-solid fa-cookie-bite"></i> 平台 Cookie
+                </button>                <button type="button" id="settings-tab-about" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-about" data-settings-tab="about" tabindex="-1">
+                    <i class="fa-solid fa-circle-info"></i> 关于与更新
                 </button>
             </div>
 
             <section id="settings-panel-general" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-general" data-settings-panel="general">
-                <div class="cookie-item setting-item">
-                    <label class="setting-toggle" for="setting-floating-lyrics">
-                        <input type="checkbox" id="setting-floating-lyrics">
-                        <span class="setting-switch" aria-hidden="true"></span>
-                        <span class="setting-toggle-text">播放音乐时显示悬浮歌词</span>
-                    </label>
-                    <p class="setting-hint">关闭后，播放音乐时不显示底部悬浮歌词。</p>
-                </div>
+
                 <div class="cookie-item setting-item">
                     <label class="setting-toggle" for="setting-bluetooth-lyric">
                         <input type="checkbox" id="setting-bluetooth-lyric">
@@ -45,76 +43,6 @@
                         <span class="setting-toggle-text">播放时统一音量（响度均衡）</span>
                     </label>
                     <p class="setting-hint">自动检测不同音源的响度差异并平滑增益补偿（内置防破音限幅），减少切歌时忽大忽小的情况。</p>
-                </div>
-                <div class="cookie-item setting-item appearance-settings">
-                    <div class="settings-section-heading">
-                        <span class="settings-section-icon"><i class="fa-solid fa-palette"></i></span>
-                        <span>
-                            <strong>外观</strong>
-                            <small>主题与颜色即时预览，保存后应用到所有页面</small>
-                        </span>
-                    </div>
-                    <div class="appearance-settings-grid">
-                        <label for="setting-theme-mode">
-                            主题模式
-                            <select id="setting-theme-mode">
-                                <option value="light">浅色</option>
-                                <option value="dark">深色</option>
-                                <option value="system">跟随系统</option>
-                            </select>
-                        </label>
-                        <label for="setting-accent-color">
-                            主色
-                            <span class="color-setting-row">
-                                <input type="color" id="setting-accent-color" value="#007AFF" aria-label="自定义主色">
-                                <span class="color-setting-value" id="setting-accent-color-value">#007AFF</span>
-                            </span>
-                        </label>
-                        <label for="setting-lyric-highlight-color">
-                            歌词高亮色
-                            <span class="color-setting-row">
-                                <input type="color" id="setting-lyric-highlight-color" value="#007AFF" aria-label="自定义歌词高亮色">
-                                <span class="color-setting-value" id="setting-lyric-highlight-color-value">#007AFF</span>
-                            </span>
-                        </label>
-                    </div>
-                    <div class="accent-presets" aria-label="主色预设">
-                        <button type="button" class="accent-preset" data-accent-preset="#007AFF" aria-label="iOS 蓝" aria-pressed="true" style="--swatch:#007AFF"></button>
-                        <button type="button" class="accent-preset" data-accent-preset="#34c759" aria-label="清新绿" aria-pressed="false" style="--swatch:#34c759"></button>
-                        <button type="button" class="accent-preset" data-accent-preset="#8b5cf6" aria-label="紫罗兰" aria-pressed="false" style="--swatch:#8b5cf6"></button>
-                        <button type="button" class="accent-preset" data-accent-preset="#f97316" aria-label="暖橙" aria-pressed="false" style="--swatch:#f97316"></button>
-                        <button type="button" class="accent-preset" data-accent-preset="#ec4899" aria-label="玫红" aria-pressed="false" style="--swatch:#ec4899"></button>
-                    </div>
-                </div>
-                <div class="cookie-item setting-item lyric-appearance-settings">
-                    <div class="settings-section-heading">
-                        <span class="settings-section-icon"><i class="fa-solid fa-font"></i></span>
-                        <span>
-                            <strong>歌词字体</strong>
-                            <small>同时应用到播放器歌词和底部悬浮歌词</small>
-                        </span>
-                    </div>
-                    <div class="lyric-appearance-controls">
-                        <label for="setting-lyric-font-family">
-                            字体
-                            <select id="setting-lyric-font-family">
-                                <option value="system">系统默认</option>
-                                <option value="sans">现代黑体</option>
-                                <option value="serif">宋体 / 衬线</option>
-                                <option value="yahei">微软雅黑</option>
-                                <option value="pingfang">苹方</option>
-                                <option value="source-han">思源黑体 / Noto Sans CJK</option>
-                                <option value="lxgw">霞鹜文楷 / 楷体</option>
-                            </select>
-                        </label>
-                        <label for="setting-lyric-font-size">
-                            字号 <output id="setting-lyric-font-size-value" for="setting-lyric-font-size">24 px</output>
-                            <input type="range" id="setting-lyric-font-size" min="14" max="48" step="1" value="24">
-                        </label>
-                    </div>
-                    <div id="setting-lyric-font-preview" class="lyric-font-preview" aria-live="polite">
-                        示例歌词 · 让每一句都清晰可见
-                    </div>
                 </div>
                 <div class="cookie-item setting-item shortcut-settings">
                     <div class="settings-section-heading">
@@ -197,26 +125,12 @@
                             <small>托盘常驻、开机启动与同局域网浏览器遥控</small>
                         </span>
                     </div>
-                    <div id="windows-desktop-settings-group" class="desktop-lan-subsettings" style="display: none;">
-                        <label class="setting-toggle" for="setting-close-to-tray">
-                            <input type="checkbox" id="setting-close-to-tray">
-                            <span class="setting-switch" aria-hidden="true"></span>
-                            <span class="setting-toggle-text">关闭窗口时最小化到右下角系统托盘</span>
-                        </label>
-                        <p class="setting-hint">点击关闭按钮后软件保持在后台运行，可点击右下角托盘图标重新打开或右键退出。</p>
-                        <label class="setting-toggle" for="setting-auto-start">
-                            <input type="checkbox" id="setting-auto-start">
-                            <span class="setting-switch" aria-hidden="true"></span>
-                            <span class="setting-toggle-text">随 Windows 开机自动启动</span>
-                        </label>
-                        <p class="setting-hint">登录 Windows 时自动运行 music-dl。</p>
-                        <label class="setting-toggle" for="setting-start-minimized">
-                            <input type="checkbox" id="setting-start-minimized">
-                            <span class="setting-switch" aria-hidden="true"></span>
-                            <span class="setting-toggle-text">启动时自动最小化到系统托盘</span>
-                        </label>
-                        <p class="setting-hint">开机自启或手动启动后直接隐藏到任务栏右下角托盘，不弹出主窗口。</p>
-                    </div>
+                    <label class="setting-toggle" for="setting-auto-start">
+                        <input type="checkbox" id="setting-auto-start">
+                        <span class="setting-switch" aria-hidden="true"></span>
+                        <span class="setting-toggle-text">随 Windows 开机自动启动</span>
+                    </label>
+                    <p class="setting-hint">登录 Windows 时自动运行；托盘与启动行为在「外观与窗口」里调整。</p>
                     <label class="setting-toggle" for="setting-lan-control-enabled">
                         <input type="checkbox" id="setting-lan-control-enabled">
                         <span class="setting-switch" aria-hidden="true"></span>
@@ -225,43 +139,7 @@
                     <p class="setting-hint">开启后，同一 Wi-Fi / 局域网下的手机或电脑浏览器输入下方 IP+端口即可遥控当前设备的播放与点歌（保存后即时生效）。</p>
                     <div id="setting-lan-control-urls" class="lan-control-urls" style="display: none;"></div>
                 </div>
-                <button type="button" class="cookie-item setting-item setting-link-row" onclick="openAboutAppModal()">
-                    <span class="setting-link-icon"><i class="fa-solid fa-circle-info"></i></span>
-                    <span class="setting-link-body">
-                        <span class="setting-link-title">关于 Soda Music Downloader</span>
-                        <span class="setting-link-desc">查看当前版本并检查 GitHub 是否有新版</span>
-                    </span>
-                    <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="cookie-item setting-item setting-link-row" onclick="openUsageGuide()">
-                    <span class="setting-link-icon"><i class="fa-solid fa-book-open"></i></span>
-                    <span class="setting-link-body">
-                        <span class="setting-link-title">使用说明</span>
-                        <span class="setting-link-desc">搜索、下载、Cookie 自动择优与版本检测的操作指引</span>
-                    </span>
-                    <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
-                </button>
-                <div class="cookie-item setting-item">
-                    <label for="setting-update-status-text">版本检测（每 6 小时自动识别一次）</label>
-                    <p class="setting-hint" id="setting-update-status-text" style="margin-left: 0;">正在读取版本信息…</p>
-                    <button type="button" class="btn-pill btn-pill-switch" id="setting-update-refresh" onclick="refreshAppUpdate()">
-                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 立即检查最新版本
-                    </button>
-                </div>
 
-                <div class="cookie-item setting-item">
-                    <label for="system-selfcheck-status">启动自检</label>
-                    <p class="setting-hint" id="system-selfcheck-status" style="margin-left: 0;">检查下载目录是否可写、Cookie 配置、汽水签名器与配置文件。</p>
-                    <div id="system-selfcheck-list" class="selfcheck-list"></div>
-                    <div class="selfcheck-actions">
-                        <button type="button" class="btn-pill btn-pill-switch" id="system-selfcheck-run" onclick="runSelfCheck()">
-                            <i class="fa-solid fa-stethoscope" aria-hidden="true"></i> 运行自检
-                        </button>
-                        <button type="button" class="btn-pill" id="system-diagnostics-export" onclick="exportDiagnostics()">
-                            <i class="fa-solid fa-file-zipper" aria-hidden="true"></i> 导出诊断包
-                        </button>
-                    </div>
-                </div>
                 <div class="cookie-item setting-item">
                     <label class="setting-toggle" for="setting-vg-change-cover">
                         <input type="checkbox" id="setting-vg-change-cover">
@@ -310,6 +188,9 @@
                             <option value="custom">自定义</option>
                         </select>
                         <span class="setting-hint" style="margin:0;">单位：dB，范围 ±12</span>
+                        <button type="button" class="btn-pill fx-eq-reset" id="fx-eq-reset">
+                            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> 恢复平直
+                        </button>
                     </div>
                     <div id="fx-eq-bands" class="fx-eq-bands"></div>
                     <div class="fx-offset-row">
@@ -317,12 +198,172 @@
                         <input type="number" id="fx-lyric-offset" class="fx-number" min="-10000" max="10000" step="100" value="0">
                         <span class="setting-hint" style="margin:0;">毫秒，正数歌词提前，负数延后</span>
                     </div>
+
+                </div>
+                <div class="cookie-item setting-item">
                     <label class="setting-toggle" for="fx-gapless">
                         <input type="checkbox" id="fx-gapless" checked>
                         <span class="setting-switch" aria-hidden="true"></span>
                         <span class="setting-toggle-text">无缝播放（预加载下一首）</span>
                     </label>
                     <p class="setting-hint">提前把下一首缓存到本地，切歌时几乎不用再等缓冲。</p>
+                </div>
+            </section>
+            <section id="settings-panel-appearance" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-appearance" data-settings-panel="appearance" hidden>
+                <div class="cookie-item setting-item appearance-settings">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-palette"></i></span>
+                        <span>
+                            <strong>界面外观</strong>
+                            <small>主题、缩放与颜色改完即时生效</small>
+                        </span>
+                    </div>
+                    <div class="appearance-settings-grid">
+                        <label for="setting-theme-mode">
+                            主题模式
+                            <select id="setting-theme-mode">
+                                <option value="light">浅色</option>
+                                <option value="dark">深色</option>
+                                <option value="system">跟随系统</option>
+                            </select>
+                        </label>
+                        <label for="setting-theme-pack">
+                            配色主题
+                            <select id="setting-theme-pack">
+                                <option value="default">默认（清爽蓝）</option>
+                                <option value="nord">诺德 · 冷灰</option>
+                                <option value="catppuccin-mocha">卡布奇诺 · 摩卡</option>
+                            </select>
+                        </label>
+                        <label for="setting-ui-scale">
+                            界面缩放
+                            <select id="setting-ui-scale">
+                                <option value="90">90%</option>
+                                <option value="100" selected>100%</option>
+                                <option value="110">110%</option>
+                                <option value="125">125%</option>
+                                <option value="150">150%</option>
+                            </select>
+                        </label>
+                        <label for="setting-accent-color">
+                            主色
+                            <span class="color-setting-row">
+                                <input type="color" id="setting-accent-color" value="#007AFF" aria-label="自定义主色">
+                                <span class="color-setting-value" id="setting-accent-color-value">#007AFF</span>
+                            </span>
+                        </label>
+                        <label for="setting-lyric-highlight-color">
+                            歌词高亮色
+                            <span class="color-setting-row">
+                                <input type="color" id="setting-lyric-highlight-color" value="#007AFF" aria-label="自定义歌词高亮色">
+                                <span class="color-setting-value" id="setting-lyric-highlight-color-value">#007AFF</span>
+                            </span>
+                        </label>
+                    </div>
+                    <div class="accent-presets" aria-label="主色预设">
+                        <button type="button" class="accent-preset" data-accent-preset="#007AFF" aria-label="iOS 蓝" aria-pressed="true" style="--swatch:#007AFF"></button>
+                        <button type="button" class="accent-preset" data-accent-preset="#34c759" aria-label="清新绿" aria-pressed="false" style="--swatch:#34c759"></button>
+                        <button type="button" class="accent-preset" data-accent-preset="#8b5cf6" aria-label="紫罗兰" aria-pressed="false" style="--swatch:#8b5cf6"></button>
+                        <button type="button" class="accent-preset" data-accent-preset="#f97316" aria-label="暖橙" aria-pressed="false" style="--swatch:#f97316"></button>
+                        <button type="button" class="accent-preset" data-accent-preset="#ec4899" aria-label="玫红" aria-pressed="false" style="--swatch:#ec4899"></button>
+                    </div>
+                    <label class="setting-toggle" for="setting-toolbar-labels">
+                        <input type="checkbox" id="setting-toolbar-labels">
+                        <span class="setting-switch" aria-hidden="true"></span>
+                        <span class="setting-toggle-text">侧栏显示文字</span>
+                    </label>
+                    <p class="setting-hint">右侧工具栏图标旁显示名称。右上角月亮按钮可一键切换深浅色；界面缩放也支持 Ctrl + = / - / 0。</p>
+                </div>
+                <div class="cookie-item setting-item lyric-appearance-settings">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-font"></i></span>
+                        <span>
+                            <strong>歌词字体</strong>
+                            <small>同时应用到播放器歌词和底部悬浮歌词</small>
+                        </span>
+                    </div>
+                    <div class="lyric-appearance-controls">
+                        <label for="setting-lyric-font-family">
+                            字体
+                            <select id="setting-lyric-font-family">
+                                <option value="system">系统默认</option>
+                                <option value="sans">现代黑体</option>
+                                <option value="serif">宋体 / 衬线</option>
+                                <option value="yahei">微软雅黑</option>
+                                <option value="pingfang">苹方</option>
+                                <option value="source-han">思源黑体 / Noto Sans CJK</option>
+                                <option value="lxgw">霞鹜文楷 / 楷体</option>
+                            </select>
+                        </label>
+                        <label for="setting-lyric-font-size">
+                            字号 <output id="setting-lyric-font-size-value" for="setting-lyric-font-size">24 px</output>
+                            <input type="range" id="setting-lyric-font-size" min="14" max="48" step="1" value="24">
+                        </label>                        <label for="setting-lyric-opacity">
+                            透明度 <output id="setting-lyric-opacity-value" for="setting-lyric-opacity">88%</output>
+                            <input type="range" id="setting-lyric-opacity" min="30" max="100" step="1" value="88">
+                        </label>
+                    </div>
+                    <div id="setting-lyric-font-preview" class="lyric-font-preview" aria-live="polite">
+                        示例歌词 · 让每一句都清晰可见
+                    </div>
+                </div>
+
+                                <div class="cookie-item setting-item lyric-position-settings">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-arrows-left-right"></i></span>
+                        <span>
+                            <strong>歌词位置</strong>
+                            <small>调整播放器歌词的左右位置，范围限定在播放器内</small>
+                        </span>
+                    </div>
+                    <div class="lyric-appearance-controls">
+                        <label for="setting-lyric-offset-x">
+                            左右 <output id="setting-lyric-offset-x-value" for="setting-lyric-offset-x">50%（居中）</output>
+                            <input type="range" id="setting-lyric-offset-x" min="1" max="100" step="1" value="50">
+                        </label>
+                        <label for="setting-lyric-bar-offset">
+                            上下（距播放器高度） <output id="setting-lyric-bar-offset-value" for="setting-lyric-bar-offset">12 px</output>
+                            <input type="range" id="setting-lyric-bar-offset" min="1" max="200" step="1" value="12">
+                        </label>
+                    </div>
+                </div>
+<div class="cookie-item setting-item window-behavior-settings">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-window-restore"></i></span>
+                        <span>
+                            <strong>窗口行为</strong>
+                            <small>切到其他程序或关闭窗口时的表现</small>
+                        </span>
+                    </div>
+                    <div class="appearance-settings-grid">
+                        <label for="setting-blur-behavior">
+                            切走窗口时
+                            <select id="setting-blur-behavior">
+                                <option value="none">不处理</option>
+                                <option value="pause">自动暂停</option>
+                            </select>
+                        </label>
+                    </div>
+                    <p class="setting-hint">选择「自动暂停」后，切到其他程序会自动暂停播放；网页版与桌面版都生效。</p>
+                    <div id="appearance-window-desktop-group" class="desktop-lan-subsettings" style="display: none;">
+                        <label class="setting-toggle" for="setting-close-to-tray">
+                            <input type="checkbox" id="setting-close-to-tray">
+                            <span class="setting-switch" aria-hidden="true"></span>
+                            <span class="setting-toggle-text">关闭窗口时缩到托盘</span>
+                        </label>
+                        <p class="setting-hint">点击关闭按钮后软件留在后台，可从右下角托盘图标重新打开或右键退出。</p>
+                        <label class="setting-toggle" for="setting-start-minimized">
+                            <input type="checkbox" id="setting-start-minimized">
+                            <span class="setting-switch" aria-hidden="true"></span>
+                            <span class="setting-toggle-text">启动时自动最小化到托盘</span>
+                        </label>
+                        <p class="setting-hint">开机自启或手动启动后直接隐藏在托盘，不弹出主窗口。</p>
+                    </div>
+                    <label for="setting-window-opacity">
+                        透明度 <output id="setting-window-opacity-value" for="setting-window-opacity">100%</output>
+                        <input type="range" id="setting-window-opacity" min="60" max="100" step="5" value="100">
+                    </label>
+                    <p class="setting-hint">仅桌面版生效，网页版忽略；最低 60%，避免界面看不清。</p>
                 </div>
             </section>
 
@@ -335,6 +376,15 @@
                     </label>
                     <p class="setting-hint">影响“保存到本地目录”和“浏览器下载”两种方式；播放始终使用流式下载，不内嵌元数据。</p>
                 </div>
+                <button type="button" class="cookie-item setting-item setting-link-row" onclick="openDownloadRecordsModal()">
+                    <span class="setting-link-icon"><i class="fa-solid fa-download"></i></span>
+                    <span class="setting-link-body">
+                        <span class="setting-link-title">下载记录</span>
+                        <span class="setting-link-desc">查看下载任务历史（成功 / 跳过 / 失败）</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
+                </button>
+
                 <div class="cookie-item">
                     <label>默认音质</label>
                     <div id="setting-audio-quality-sources" class="audio-quality-source-list"
@@ -436,14 +486,7 @@
                     </label>
                     <p class="setting-hint">会清理歌名、歌手和专辑中的零宽字符，并把繁体转为简体。下载去重始终做该归一化，避免“久石让 / 久石讓”重复下载。</p>
                 </div>
-                <button type="button" class="cookie-item setting-item setting-link-row" onclick="openDownloadRecordsModal()">
-                    <span class="setting-link-icon"><i class="fa-solid fa-download"></i></span>
-                    <span class="setting-link-body">
-                        <span class="setting-link-title">下载记录</span>
-                        <span class="setting-link-desc">查看下载任务历史（成功 / 跳过 / 失败）</span>
-                    </span>
-                    <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
-                </button>
+
                 <div class="cookie-item setting-item">
                     <label class="setting-toggle" for="setting-webdav-direct-only">
                         <input type="checkbox" id="setting-webdav-direct-only">
@@ -486,6 +529,17 @@
 
             <section id="settings-panel-cookies" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-cookies" data-settings-panel="cookies" hidden>
                 <p class="settings-panel-hint">Cookie 只保存在当前服务器的配置库中。平台登录后通常可获得更完整的音质和歌单信息。</p>
+                <div class="cookie-item">
+                    <label for="cookie-auto-pick">Cookie 自动择优（全部平台）</label>
+                    <button type="button" class="btn-pill btn-pill-switch" id="cookie-auto-pick" onclick="autoPickAllCookies()">
+                        <i class="fa-solid fa-bolt" aria-hidden="true"></i> 自动选用可用的最快 Cookie
+                    </button>
+                    <p class="setting-hint" id="cookie-auto-pick-state" style="margin-left: 0;">
+                        每个平台都比一遍「网页端登录」「本机浏览器」「本机客户端」里的 Cookie，实测一次真实延迟后接入能登录且最快的那份；启动软件时也会自动跑一次。
+                    </p>
+                    <div id="cookie-auto-pick-list" style="margin-left: 0;"></div>
+                </div>
+
                 <div class="cookie-health-card">
                     <div class="cookie-health-head">
                         <strong>Cookie 体检</strong>
@@ -500,6 +554,24 @@
                 <div class="cookie-capture-guide">
                     <strong>手动获取 Cookie：</strong>先在新标签页登录下方平台，按 <kbd>F12</kbd> 打开开发者工具并切到“网络”，刷新页面后选择同域请求，在“请求标头”中复制完整的 <code>Cookie</code> 值。只粘贴冒号后的值，不要带 <code>Cookie:</code> 前缀。
                 </div>
+                <div class="settings-panel-subtitle">汽水音乐整曲取流（会员音质）</div>
+                <p class="settings-panel-hint">
+                    汽水会员曲目的整曲流走 App 端点，需要 Cookie + 应用级签名头（x-helios / x-medusa）。
+                    默认使用本机签名器：随用随起调用汽水官方客户端的 bdms.node，不需要任何常驻服务（装过客户端即自动可用）。
+                    下面的地址留空即用本机签名器；填了地址则改用远程签名服务（参考 sodam 的 <code>/sign</code>）；
+                    两者都不可用时才走公开接口（免费整曲，会员曲目为试听片段）。
+                </p>
+                <p class="setting-hint" id="setting-soda-local-signer-state" style="margin-left: 0;"></p>
+                <div class="cookie-item">
+                    <label for="soda-cookie-from-client">汽水 Cookie 自动同步</label>
+                    <button type="button" class="btn-pill btn-pill-switch" id="soda-cookie-from-client" onclick="syncSodaCookieFromClient()">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 从汽水客户端读取 Cookie
+                    </button>
+                    <p class="setting-hint" id="soda-cookie-from-client-state" style="margin-left: 0;">
+                        直接读取本机已登录的汽水客户端登录态，填入上方「汽水」Cookie 框并立即保存；不用再手动去开发者工具里复制。
+                    </p>
+                </div>
+
                 <div class="cookie-list">
                     {{ range $source := .AllSources }}
                     {{ if ne $source "local" }}
@@ -534,38 +606,16 @@
                     {{ end }}
                     {{ end }}
                 </div>
-                <div class="settings-panel-subtitle">汽水音乐整曲取流（会员音质）</div>
-                <p class="settings-panel-hint">
-                    汽水会员曲目的整曲流走 App 端点，需要 Cookie + 应用级签名头（x-helios / x-medusa）。
-                    默认使用本机签名器：随用随起调用汽水官方客户端的 bdms.node，不需要任何常驻服务（装过客户端即自动可用）。
-                    下面的地址留空即用本机签名器；填了地址则改用远程签名服务（参考 sodam 的 <code>/sign</code>）；
-                    两者都不可用时才走公开接口（免费整曲，会员曲目为试听片段）。
-                </p>
-                <p class="setting-hint" id="setting-soda-local-signer-state" style="margin-left: 0;"></p>
-                <div class="cookie-item">
-                    <label for="cookie-auto-pick">Cookie 自动择优（全部平台）</label>
-                    <button type="button" class="btn-pill btn-pill-switch" id="cookie-auto-pick" onclick="autoPickAllCookies()">
-                        <i class="fa-solid fa-bolt" aria-hidden="true"></i> 自动选用可用的最快 Cookie
-                    </button>
-                    <p class="setting-hint" id="cookie-auto-pick-state" style="margin-left: 0;">
-                        每个平台都比一遍「网页端登录」「本机浏览器」「本机客户端」里的 Cookie，实测一次真实延迟后接入能登录且最快的那份；启动软件时也会自动跑一次。
-                    </p>
-                    <div id="cookie-auto-pick-list" style="margin-left: 0;"></div>
-                </div>
-                <div class="cookie-item">
-                    <label for="soda-cookie-from-client">汽水 Cookie 自动同步</label>
-                    <button type="button" class="btn-pill btn-pill-switch" id="soda-cookie-from-client" onclick="syncSodaCookieFromClient()">
-                        <i class="fa-solid fa-rotate" aria-hidden="true"></i> 从汽水客户端读取 Cookie
-                    </button>
-                    <p class="setting-hint" id="soda-cookie-from-client-state" style="margin-left: 0;">
-                        直接读取本机已登录的汽水客户端登录态，填入上方「汽水」Cookie 框并立即保存；不用再手动去开发者工具里复制。
-                    </p>
-                </div>
+
                 <div class="cookie-item">
                     <label for="setting-soda-client-dir">汽水音乐安装目录（可选）</label>
                     <input type="text" id="setting-soda-client-dir" placeholder="例如 C:\Users\你\AppData\Local\Programs\Soda Music\3.1.0" autocomplete="off" spellcheck="false">
                     <p class="setting-hint" style="margin-left: 0;">填写包含 <code>SodaMusic.exe</code> 和 <code>resources\app.asar.unpacked\bdms.node</code> 的版本目录；留空自动探测默认位置。环境变量 <code>QISHUI_CLIENT_DIR</code> 优先于此处设置。</p>
                 </div>
+                <div class="settings-panel-subtitle">远程签名服务（可选）</div>
+                <p class="settings-panel-hint">
+                    只在使用自建远程签名器时需要填写；地址留空即用本机签名器，Token 留空则不带鉴权头。
+                </p>
                 <div class="cookie-item">
                     <label for="setting-soda-signer-url">远程签名服务地址（可选）</label>
                     <input type="url" id="setting-soda-signer-url" placeholder="留空 = 使用本机签名器" autocomplete="off">
@@ -577,8 +627,88 @@
                 </div>
             </section>
 
+            <section id="settings-panel-about" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-about" data-settings-panel="about" hidden>
+                <div class="cookie-item setting-item update-summary-card">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-circle-info"></i></span>
+                        <span>
+                            <strong>关于与更新</strong>
+                            <small>版本信息、更新检查与诊断信息</small>
+                        </span>
+                    </div>
+                    <div class="update-summary-row">
+                        <div class="update-summary-text">
+                            <strong id="setting-update-version" class="update-summary-version">Soda Music Downloader</strong>
+                            <p class="setting-hint" id="setting-update-status-text" style="margin-left: 0;">正在读取版本信息…</p>
+                        </div>
+                        <button type="button" class="btn-pill btn-pill-switch" id="setting-update-refresh" onclick="refreshAppUpdate()">
+                            <i class="fa-solid fa-rotate" aria-hidden="true"></i> 检查更新
+                        </button>
+                    </div>
+                    <label class="setting-toggle" for="setting-auto-check-update">
+                        <input type="checkbox" id="setting-auto-check-update" checked>
+                        <span class="setting-switch" aria-hidden="true"></span>
+                        <span class="setting-toggle-text">自动检查更新</span>
+                    </label>
+                    <p class="setting-hint">启动时以及每 6 小时自动向仓库查询一次新版本。</p>
+                </div>
+
+                <div class="cookie-item setting-item">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-stethoscope"></i></span>
+                        <span>
+                            <strong>启动自检</strong>
+                            <small>检查下载目录是否可写、Cookie 配置、汽水签名器与配置文件</small>
+                        </span>
+                    </div>
+                    <div id="system-selfcheck-list" class="selfcheck-list"></div>
+                    <p class="setting-hint" id="system-selfcheck-status" style="margin-left: 0;">还没有运行过自检。</p>
+                    <div class="selfcheck-actions">
+                        <button type="button" class="btn-pill btn-pill-switch" id="system-selfcheck-run" onclick="runSelfCheck()">
+                            <i class="fa-solid fa-stethoscope" aria-hidden="true"></i> 运行自检
+                        </button>
+                        <button type="button" class="btn-pill setting-link-inline" onclick="openAboutAppModal()">
+                            <i class="fa-solid fa-scroll" aria-hidden="true"></i> 版本说明
+                        </button>
+                    </div>
+                </div>
+
+                <button type="button" class="cookie-item setting-item setting-link-row" onclick="openUsageGuide()">
+                    <span class="setting-link-icon"><i class="fa-solid fa-book-open"></i></span>
+                    <span class="setting-link-body">
+                        <span class="setting-link-title">使用说明</span>
+                        <span class="setting-link-desc">搜索、下载、Cookie 与歌词的操作指引</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right setting-link-chevron" aria-hidden="true"></i>
+                </button>
+
+                <div class="cookie-item setting-item">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-file-zipper"></i></span>
+                        <span>
+                            <strong>诊断信息</strong>
+                            <small>反馈问题时附上：版本、系统、Cookie 状态与最近的日志</small>
+                        </span>
+                    </div>
+                    <div class="selfcheck-actions">
+                        <button type="button" class="btn-pill" id="system-data-dir-open" onclick="openDataFolder()">
+                            <i class="fa-solid fa-folder-open" aria-hidden="true"></i> 打开文件夹
+                        </button>
+                        <button type="button" class="btn-pill" id="system-diagnostics-copy" onclick="copyDiagnosticsInfo()">
+                            <i class="fa-solid fa-copy" aria-hidden="true"></i> 复制
+                        </button>
+                        <button type="button" class="btn-pill btn-pill-switch" id="system-diagnostics-export" onclick="exportDiagnostics()">
+                            <i class="fa-solid fa-download" aria-hidden="true"></i> 导出诊断包
+                        </button>
+                    </div>
+                    <p class="setting-hint" id="system-diagnostics-copy-state" aria-live="polite"></p>
+                </div>
+            </section>
+
             <div class="settings-save-bar">
-                <button type="button" id="settings-save-button" class="btn-save" onclick="saveCookies()">保存设置</button>
+                <span id="settings-autosave-status" class="settings-autosave-status" data-state="idle" aria-live="polite">
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> 改动会自动保存
+                </span>
             </div>
         </div>
     </div>
@@ -653,7 +783,6 @@
         </div>
         <div class="modal-body">
             <span id="updateCheckStatus" class="setting-inline-status"></span>
-            <div id="appUpdateNotes" class="app-update-notes" hidden></div>
             <div class="update-modal-actions">
                 <button type="button" class="btn-pill btn-pill-dl" onclick="closeUpdateModal()">关闭</button>
                 <button type="button" id="appUpdateInstallBtn" class="btn-pill btn-pill-primary" onclick="installAppUpdate()"><i class="fa-solid fa-cloud-arrow-down"></i> 一键升级</button>
@@ -670,7 +799,7 @@
                 <div class="usage-guide-badge"><i class="fa-solid fa-music"></i></div>
                 <div class="usage-guide-head-text">
                     <h3 class="usage-guide-title" id="usageGuideTitle">使用说明</h3>
-                    <p class="usage-guide-sub">Soda Music Downloader <span id="usageGuideVersion">v1.2.2</span> · 一分钟看完，之后随时可在「设置 → 关于」重新打开</p>
+                    <p class="usage-guide-sub">Soda Music Downloader <span id="usageGuideVersion">v1.2.2</span> · 一分钟看完，之后随时可在「系统设置 → 关于与更新」重新打开</p>
                 </div>
             </div>
             <div class="modal-close usage-guide-close" onclick="closeUsageGuide()" role="button" tabindex="0" aria-label="关闭使用说明"><i class="fa-solid fa-xmark"></i></div>
