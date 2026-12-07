@@ -36,3 +36,6 @@ tmp/
 .host-cache
 node_modules/
 node-unm/
+
+# 打包模板需要提交
+!packaging/node-unm/
