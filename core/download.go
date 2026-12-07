@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log"
 	"os"
+	"time"
 	"path/filepath"
 	"strings"
 
@@ -413,18 +415,25 @@ func fetchSongAudio(song *model.Song) ([]byte, string, error) {
 		return finalData, "", nil
 	}
 
-	dlFunc := GetDownloadFunc(song.Source)
-	if dlFunc == nil {
-		return nil, "", fmt.Errorf("unsupported source: %s", song.Source)
+	// 直链先查缓存（预取/换源校验可能已经解析过），命中即省掉一次源方接口往返。
+	resolveStart := time.Now()
+	urlStr, err := ResolveDownloadURL(song)
+	resolveMS := time.Since(resolveStart).Milliseconds()
+	if err != nil || urlStr == "" {
+		return nil, "", fmt.Errorf("resolve download url: %w", err)
 	}
 
-	urlStr, err := dlFunc(song)
-	if err != nil {
-		return nil, "", err
+	data, contentType, err := FetchBytesWithMime(urlStr, song.Source)
+	if err == nil {
+		if PerfLogEnabled() {
+			log.Printf("[perf] %s/%s resolve=%dms fetch=%dms bytes=%d", song.Source, song.ID, resolveMS, time.Since(resolveStart).Milliseconds()-resolveMS, len(data))
+		}
+		return data, contentType, nil
 	}
-	if urlStr == "" {
-		return nil, "", errors.New("empty download url")
+	// 缓存里的直链可能已过期，剔除后强制重新解析一次。
+	ForgetDownloadURL(song.Source, song.ID)
+	if urlStr, retryErr := resolveDownloadURLUncached(song); retryErr == nil && urlStr != "" {
+		return FetchBytesWithMime(urlStr, song.Source)
 	}
-
-	return FetchBytesWithMime(urlStr, song.Source)
+	return nil, "", err
 }

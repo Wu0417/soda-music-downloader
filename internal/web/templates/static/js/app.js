@@ -10750,9 +10750,9 @@ function switchSource(btn, options = {}) {
 
   const duration = ds.duration || "";
   const url = `${API_ROOT}/switch_source?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}&source=${encodeURIComponent(source)}&duration=${encodeURIComponent(duration)}`;
-  // 单首换源最多等 15 秒，避免个别源卡住整批；超时按失败处理，不影响其他歌。
+  // 服务端换源预算 4 秒，这里留 3 秒余量；超时按失败处理，不影响其他歌。
   const controller = new AbortController();
-  const timeoutTimer = window.setTimeout(() => controller.abort(), 15000);
+  const timeoutTimer = window.setTimeout(() => controller.abort(), 7000);
   return fetch(url, { signal: controller.signal })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((song) => {

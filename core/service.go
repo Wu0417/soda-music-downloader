@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 	"unicode"
 	"unicode/utf16"
 
@@ -935,29 +934,33 @@ func ValidatePlayable(song *model.Song) bool {
 	if song.Source == "soda" || song.Source == "fivesing" || song.Source == "local" || song.Source == "local-file" {
 		return false
 	}
-	fn := GetDownloadFunc(song.Source)
-	if fn == nil {
-		return false
-	}
-	urlStr, err := fn(&model.Song{ID: song.ID, Source: song.Source})
+	// 直链统一走缓存：换源校验、预取、下载共用同一次解析结果。
+	urlStr, err := ResolveDownloadURL(song)
 	if err != nil || urlStr == "" {
+		ForgetDownloadURL(song.Source, song.ID)
 		return false
 	}
 
-	req, err := BuildSourceRequest("GET", urlStr, song.Source, "bytes=0-1")
+	req, err := BuildSourceRequest("GET", urlStr, song.Source, "bytes=0-3")
 	if err != nil {
 		return false
 	}
 
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := ProbeHTTPClient().Do(req)
 	if err != nil {
+		// 直链可能已过期或被源方拒签，剔除缓存，下次重新解析。
+		ForgetDownloadURL(song.Source, song.ID)
 		return false
 	}
 	defer resp.Body.Close()
-	return resp.StatusCode == 200 || resp.StatusCode == 206
+	if resp.StatusCode != 200 && resp.StatusCode != 206 {
+		ForgetDownloadURL(song.Source, song.ID)
+		return false
+	}
+	probe := make([]byte, 4)
+	_, _ = io.ReadFull(resp.Body, probe)
+	return true
 }
-
 // ==========================================
 // 算法与通用工具
 // ==========================================
@@ -1455,7 +1458,7 @@ func fetchBytesSingle(urlStr string, source string) ([]byte, string, error) {
 		return nil, "", err
 	}
 
-	client := &http.Client{Timeout: 2 * time.Minute}
+	client := MediaHTTPClient()
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, "", err
@@ -1502,7 +1505,7 @@ func NewSourceRangeFetch(urlStr string, source string, rangeHeader string) (*Sou
 		return nil, false, err
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := ProbeHTTPClient()
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, false, nil
@@ -1654,7 +1657,7 @@ func fetchRangeChunk(urlStr string, source string, start int64, end int64) ([]by
 			return nil, "", err
 		}
 
-		client := &http.Client{Timeout: 90 * time.Second}
+		client := MediaHTTPClient()
 		resp, err := client.Do(req)
 		if err != nil {
 			lastErr = err

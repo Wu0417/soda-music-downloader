@@ -1854,13 +1854,15 @@ var (
 
 const (
 	switchMaxCandidatesPerSource     = 8
-	switchSourceSearchTimeout        = 4 * time.Second
+	switchSourceSearchTimeout        = 2500 * time.Millisecond
 	switchHighConfidenceScore        = 0.98
+	switchPreferScore                = 0.72
+	switchAcceptableScore             = 0.55
 	switchParallelValidationLimit    = 12
 	switchParallelValidationParallel = 6
 
 // switchTotalBudget 是单次换源的总时限：到点就用手上已经验证过的候选。
-	switchTotalBudget = 8 * time.Second
+	switchTotalBudget = 4 * time.Second
 )
 
 type switchCacheEntry struct {
@@ -2006,7 +2008,6 @@ func findBestSwitchSong(name string, artist string, current string, target strin
 		candidates []switchCandidate
 	}
 	batches := make(chan candidateBatch, len(sources))
-	validated := make(chan switchCandidate, switchParallelValidationLimit)
 
 	var wg sync.WaitGroup
 	for _, src := range sources {
@@ -2034,14 +2035,27 @@ func findBestSwitchSong(name string, artist string, current string, target strin
 		close(batches)
 	}()
 
-	// 每个源一到就排序并立刻并行验证它的头号候选，先通过先返回。
+	// 每个源一到就排序并立刻并行验证它的前两个候选：通过即返回，不再等 0.98 高置信。
+	bufferSize := len(sources)*2 + 2
+	results := make(chan switchCandidate, bufferSize)
 	var (
 		all          []switchCandidate
-		outstanding  int
+		pending      int
 		batchOpen    = true
 		bestVerified switchCandidate
 	)
-	for batchOpen || outstanding > 0 {
+	launchValidation := func(candidate switchCandidate) {
+		pending++
+		go func() {
+			if switchValidatePlayable(&candidate.song) {
+				results <- candidate
+				return
+			}
+			results <- switchCandidate{score: -1}
+		}()
+	}
+
+	for batchOpen || pending > 0 {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
 			break
@@ -2054,29 +2068,32 @@ func findBestSwitchSong(name string, artist string, current string, target strin
 			}
 			sortSwitchCandidates(batch.candidates)
 			all = append(all, batch.candidates...)
-			top := batch.candidates[0]
-			outstanding++
-			go func(candidate switchCandidate) {
-				if switchValidatePlayable(&candidate.song) {
-					select {
-					case validated <- candidate:
-					default:
-					}
-				}
-				validated <- switchCandidate{score: -1}
-			}(top)
-		case candidate := <-validated:
-			outstanding--
+			limit := 2
+			if len(batch.candidates) < limit {
+				limit = len(batch.candidates)
+			}
+			for index := 0; index < limit; index++ {
+				launchValidation(batch.candidates[index])
+			}
+		case candidate := <-results:
+			pending--
 			if candidate.score < 0 {
 				continue
 			}
-			if isHighConfidenceSwitchCandidate(candidate, origDuration) {
+			// 明确够像原曲就直接用，剩下的源和候选不再等。
+			if candidate.score >= switchPreferScore {
 				song := candidate.song
 				storeSwitchCache(cacheKey, song, candidate.score)
 				return &song, candidate.score, nil
 			}
 			if candidate.score > bestVerified.score {
 				bestVerified = candidate
+			}
+			// 所有源都已经有结论（或已失败），且手上有一条可用，就不必耗满预算。
+			if pending == 0 && !batchOpen && bestVerified.score >= switchAcceptableScore {
+				song := bestVerified.song
+				storeSwitchCache(cacheKey, song, bestVerified.score)
+				return &song, bestVerified.score, nil
 			}
 		case <-time.After(remaining):
 			batchOpen = false
@@ -2097,7 +2114,6 @@ func findBestSwitchSong(name string, artist string, current string, target strin
 		storeSwitchCache(cacheKey, *selected, score)
 		return selected, score, nil
 	}
-
 	return nil, 0, fmt.Errorf("no playable match")
 }
 func switchCandidateSources(current string, target string) []string {

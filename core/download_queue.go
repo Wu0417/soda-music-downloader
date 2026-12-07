@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -334,66 +336,92 @@ func processDownloadTask(process DownloadTaskProcessor, input DownloadTaskInput)
 	return process(input)
 }
 
-// Start is called once after the server has bound its port. A single worker keeps
-// FIFO ordering and avoids concurrent writes to the same song's output file.
+// Start is called once after the server has bound its port. 多个 worker 并行消耗队列，
+// 每个任务仍然独占自己的输出文件；同一首歌不会重复入队（唯一索引保证）。
 func (q *DownloadQueue) Start(ctx context.Context, process DownloadTaskProcessor) error {
 	q.start.Do(func() {
 		if q.startErr = q.recoverInterrupted(); q.startErr != nil {
 			return
 		}
-		go func() {
-			defer close(q.done)
-			ticker := time.NewTicker(time.Second)
-			defer ticker.Stop()
-			for {
-				if ctx.Err() != nil {
-					return
-				}
-				task, err := q.claim()
-				if err == nil {
-					var input DownloadTaskInput
-					err = json.Unmarshal([]byte(task.Payload), &input)
-					var result DownloadTaskResult
+		workers := downloadWorkerCount()
+		var wg sync.WaitGroup
+		for worker := 0; worker < workers; worker++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				ticker := time.NewTicker(time.Second)
+				defer ticker.Stop()
+				for {
+					if ctx.Err() != nil {
+						return
+					}
+					task, err := q.claim()
 					if err == nil {
-						result, err = processDownloadTask(process, input)
-					}
-					// 可恢复错误（网络/超时/限流）先指数退避重排，不直接判死。
-					if err != nil {
-						kind := DownloadErrorKind(err)
-						// claim 返回的是自增前的 attempts，这里用 realAttempt 判断是否还有重试额度。
-						realAttempt := task.Attempts + 1
-						if DownloadErrorRetryable(kind) && realAttempt <= MaxDownloadAutoRetries {
-							rescheduleErr := q.reschedule(task, err, kind, realAttempt)
-							if rescheduleErr == nil {
-								continue
+						var input DownloadTaskInput
+						err = json.Unmarshal([]byte(task.Payload), &input)
+						var result DownloadTaskResult
+						if err == nil {
+							result, err = processDownloadTask(process, input)
+						}
+						// 可恢复错误（网络/超时/限流）先指数退避重排，不直接判死。
+						if err != nil {
+							kind := DownloadErrorKind(err)
+							// claim 返回的是自增前的 attempts，这里用 realAttempt 判断是否还有重试额度。
+							realAttempt := task.Attempts + 1
+							if DownloadErrorRetryable(kind) && realAttempt <= MaxDownloadAutoRetries {
+								rescheduleErr := q.reschedule(task, err, kind, realAttempt)
+								if rescheduleErr == nil {
+									continue
+								}
+								log.Printf("reschedule download task %d: %v", task.ID, rescheduleErr)
 							}
-							log.Printf("reschedule download task %d: %v", task.ID, rescheduleErr)
 						}
+						for {
+							if saveErr := q.finish(task.ID, result, err); saveErr == nil {
+								break
+							} else {
+								log.Printf("persist download task %d: %v", task.ID, saveErr)
+							}
+							select {
+							case <-ctx.Done():
+								return
+							case <-ticker.C:
+							}
+						}
+						continue
 					}
-					for {
-						if saveErr := q.finish(task.ID, result, err); saveErr == nil {
-							break
-						} else {
-							log.Printf("persist download task %d: %v", task.ID, saveErr)
-						}
-						select {
-						case <-ctx.Done():
-							return
-						case <-ticker.C:
-						}
+					if !errors.Is(err, gorm.ErrRecordNotFound) {
+						log.Printf("claim download task: %v", err)
 					}
-					continue
+					select {
+					case <-ctx.Done():
+						return
+					case <-ticker.C:
+					}
 				}
-				if !errors.Is(err, gorm.ErrRecordNotFound) {
-					log.Printf("claim download task: %v", err)
-				}
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
-				}
-			}
+			}()
+		}
+		go func() {
+			wg.Wait()
+			close(q.done)
 		}()
 	})
 	return q.startErr
+}
+
+// downloadWorkerCount 决定并行下载数：默认 2，可用环境变量 MUSICDL_DOWNLOAD_WORKERS 调整。
+func downloadWorkerCount() int {
+	const defaultWorkers = 2
+	raw := strings.TrimSpace(os.Getenv("MUSICDL_DOWNLOAD_WORKERS"))
+	if raw == "" {
+		return defaultWorkers
+	}
+	count, err := strconv.Atoi(raw)
+	if err != nil || count < 1 {
+		return defaultWorkers
+	}
+	if count > 6 {
+		return 6
+	}
+	return count
 }

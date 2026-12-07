@@ -81,6 +81,14 @@ func RegisterDownloadQueueRoutes(api *gin.RouterGroup, queue *core.DownloadQueue
 			c.JSON(500, gin.H{"error": err.Error()})
 			return
 		}
+		// 入队后立刻在后台预取直链：真正开始下载时不必再等源方接口（一次 300ms~1.5s）。
+		if added > 0 {
+			songs := make([]model.Song, 0, len(inputs))
+			for _, input := range inputs {
+				songs = append(songs, input.Song)
+			}
+			go core.PrefetchDownloadURLs(songs)
+		}
 		c.JSON(http.StatusAccepted, gin.H{"added": added, "existing": len(inputs) - added})
 	})
 	api.POST("/api/downloads/queue/retry-failed", func(c *gin.Context) {
