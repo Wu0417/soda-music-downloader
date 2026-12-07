@@ -2,10 +2,12 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -15,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guohuiyuan/go-music-dl/core"
 	"github.com/gin-gonic/gin"
+	"github.com/guohuiyuan/go-music-dl/core"
 )
 
 // 一键升级（静默升级）：下载最新发布里的桌面程序，校验大小与 SHA256 后替换自身并重启。
@@ -33,6 +35,8 @@ type updateInstallState struct {
 	Total      int64
 	Speed      int64
 	Version    string
+	Attempt    int
+	Source     string
 	Error      string
 	UpdatedAt  time.Time
 }
@@ -46,6 +50,14 @@ func (s *updateInstallState) setStage(stage string, percent int) {
 	if percent >= 0 {
 		s.Percent = percent
 	}
+	s.UpdatedAt = time.Now()
+}
+
+func (s *updateInstallState) setSource(attempt int, source string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Attempt = attempt
+	s.Source = sourceHost(source)
 	s.UpdatedAt = time.Now()
 }
 
@@ -81,6 +93,8 @@ func (s *updateInstallState) snapshot() gin.H {
 		"total":      s.Total,
 		"speed":      s.Speed,
 		"version":    s.Version,
+		"attempt":    s.Attempt,
+		"source":     s.Source,
 		"error":      s.Error,
 		"updated_at": s.UpdatedAt,
 	}
@@ -118,14 +132,19 @@ func handleInstallUpdate(c *gin.Context) {
 	}
 
 	settings := core.GetWebSettings()
-	release, err := fetchLatestGitHubRelease(c.Request.Context(), "Wu0417", "soda-music-downloader", settings.GithubProxyEnabled, strings.TrimSpace(settings.GithubProxyURL))
+	proxyEnabled := settings.GithubProxyEnabled
+	proxyURL := strings.TrimSpace(settings.GithubProxyURL)
+	release, err := fetchLatestGitHubRelease(c.Request.Context(), "Wu0417", "soda-music-downloader", proxyEnabled, proxyURL)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": "获取最新版本失败：" + err.Error()})
 		return
 	}
-	latest := strings.TrimPrefix(strings.TrimSpace(release.TagName), "v")
-	if latest != "" && latest == strings.TrimPrefix(core.AppVersion, "v") {
-		c.JSON(http.StatusConflict, gin.H{"error": "当前已经是最新版本 v" + latest})
+	latest := normalizeVersion(release.TagName)
+	if latest == "" {
+		latest = normalizeVersion(release.Name)
+	}
+	if latest != "" && compareVersions(latest, core.AppVersion) <= 0 {
+		c.JSON(http.StatusConflict, gin.H{"error": "当前已经是最新版本 v" + normalizeVersion(core.AppVersion)})
 		return
 	}
 	assetURL, assetSize, assetDigest := pickDesktopAsset(&release)
@@ -136,23 +155,25 @@ func handleInstallUpdate(c *gin.Context) {
 
 	installProgress.mu.Lock()
 	installProgress.Running = true
-	installProgress.Stage = "downloading"
+	installProgress.Stage = "connecting"
 	installProgress.Percent = 0
 	installProgress.Downloaded = 0
 	installProgress.Total = assetSize
 	installProgress.Speed = 0
 	installProgress.Version = latest
+	installProgress.Attempt = 0
+	installProgress.Source = ""
 	installProgress.Error = ""
 	installProgress.UpdatedAt = time.Now()
 	installProgress.mu.Unlock()
 
-	go runInstallUpdate(selfPath, assetURL, assetSize, assetDigest)
+	go runInstallUpdate(selfPath, assetURL, assetSize, assetDigest, proxyEnabled, proxyURL)
 
 	c.JSON(http.StatusAccepted, gin.H{"status": "started", "version": latest})
 }
 
-func runInstallUpdate(selfPath, assetURL string, assetSize int64, assetDigest string) {
-	data, err := downloadForUpdate(assetURL, assetSize)
+func runInstallUpdate(selfPath, assetURL string, assetSize int64, assetDigest string, proxyEnabled bool, proxyURL string) {
+	data, err := downloadForUpdate(assetURL, assetSize, proxyEnabled, proxyURL)
 	if err != nil {
 		installProgress.fail(fmt.Errorf("下载新版本失败：%w", err))
 		return
@@ -230,48 +251,182 @@ func pickDesktopAsset(release *githubRelease) (string, int64, string) {
 	return "", 0, ""
 }
 
-func downloadForUpdate(rawURL string, expectedSize int64) ([]byte, error) {
-	candidates := []string{rawURL}
-	if proxied := proxiedGitHubURL(rawURL, "", true); proxied != "" && proxied != rawURL {
-		candidates = append(candidates, proxied)
-	}
-	var lastErr error
-	for _, url := range candidates {
-		client := &http.Client{Timeout: 10 * time.Minute}
-		resp, err := client.Get(url)
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		if resp.StatusCode != http.StatusOK {
-			lastErr = fmt.Errorf("HTTP %d", resp.StatusCode)
-			_ = resp.Body.Close()
-			continue
-		}
-		total := resp.ContentLength
-		if total <= 0 {
-			total = expectedSize
-		}
-		var buffer bytes.Buffer
-		if total > 0 {
-			buffer.Grow(int(total))
-		}
-		written, err := copyUpdateBody(&buffer, resp.Body, total)
-		_ = resp.Body.Close()
-		if err != nil {
-			lastErr = err
-			continue
-		}
-		installProgress.progress(written, total, 0)
-		return buffer.Bytes(), nil
-	}
-	if lastErr == nil {
-		lastErr = fmt.Errorf("没有可用的下载地址")
-	}
-	return nil, lastErr
+// updateDownloadMirrors 是发布资源（.exe）的备用下载入口。
+// 直连 objects.githubusercontent.com 在国内经常被阻断，表现就是「一直 0%」，
+// 所以按「已配置代理 → 直连 → 公共镜像」的顺序逐条尝试，谁先成功就用谁。
+var updateDownloadMirrors = []string{
+	"https://ghfast.top/",
+	"https://gh-proxy.com/",
+	"https://ghproxy.net/",
 }
 
-// copyUpdateBody 边下边报进度，最多每 200ms 刷新一次速度，避免刷屏。
+func updateDownloadCandidates(rawURL string, proxyEnabled bool, proxyURL string) []string {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return nil
+	}
+	candidates := make([]string, 0, len(updateDownloadMirrors)+2)
+	seen := make(map[string]struct{}, len(updateDownloadMirrors)+2)
+	add := func(candidate string) {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" {
+			return
+		}
+		if _, ok := seen[candidate]; ok {
+			return
+		}
+		seen[candidate] = struct{}{}
+		candidates = append(candidates, candidate)
+	}
+	if proxyEnabled && strings.TrimSpace(proxyURL) != "" {
+		add(proxiedGitHubURL(rawURL, proxyURL, true))
+	}
+	add(rawURL)
+	for _, mirror := range updateDownloadMirrors {
+		add(strings.TrimRight(mirror, "/") + "/" + rawURL)
+	}
+	return candidates
+}
+
+func newUpdateHTTPClient() *http.Client {
+	transport := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          8,
+		MaxIdleConnsPerHost:   4,
+		IdleConnTimeout:       60 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 20 * time.Second,
+		ExpectContinueTimeout: time.Second,
+		DialContext: (&net.Dialer{
+			Timeout:   12 * time.Second,
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+	}
+	return &http.Client{Transport: transport}
+}
+
+// sourceHost 只把线路主机名带给前端，避免在界面上暴露完整下载地址。
+func sourceHost(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if idx := strings.Index(trimmed, "://"); idx >= 0 {
+		trimmed = trimmed[idx+3:]
+	}
+	if idx := strings.Index(trimmed, "/"); idx >= 0 {
+		trimmed = trimmed[:idx]
+	}
+	return trimmed
+}
+
+// downloadForUpdate 把所有可用线路同时打出去抢响应头：
+// 国内直连 GitHub 资源域名经常直接挂住，串行等只会白等十几秒；
+// 谁先返回 200 就用谁的连接继续下载，其余连接立刻取消。
+func downloadForUpdate(rawURL string, expectedSize int64, proxyEnabled bool, proxyURL string) ([]byte, error) {
+	candidates := updateDownloadCandidates(rawURL, proxyEnabled, proxyURL)
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("没有可用的下载地址")
+	}
+
+	installProgress.setStage("connecting", 0)
+	resp, source, failures, err := raceUpdateDownload(candidates)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	installProgress.setSource(len(failures)+1, source)
+	installProgress.setStage("downloading", 0)
+
+	total := resp.ContentLength
+	if total <= 0 {
+		total = expectedSize
+	}
+	installProgress.progress(0, total, 0)
+
+	var buffer bytes.Buffer
+	if total > 0 && total < 512<<20 {
+		buffer.Grow(int(total))
+	}
+	written, err := copyUpdateBody(&buffer, resp.Body, total)
+	if err != nil {
+		return nil, fmt.Errorf("下载中断（%s）：%w", sourceHost(source), err)
+	}
+	installProgress.progress(written, total, 0)
+	return buffer.Bytes(), nil
+}
+
+type updateFetch struct {
+	index int
+	resp  *http.Response
+	url   string
+	err   error
+}
+
+// raceUpdateDownload 并发抢响应，返回第一个可用的 200 响应；
+// 拿到赢家后立刻取消其余请求，避免多份 30MB 同时占用带宽。
+func raceUpdateDownload(candidates []string) (*http.Response, string, []string, error) {
+	results := make(chan updateFetch, len(candidates))
+	cancels := make([]context.CancelFunc, len(candidates))
+
+	for index, candidate := range candidates {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+		cancels[index] = cancel
+		go func(index int, candidate string, ctx context.Context) {
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, candidate, nil)
+			if err != nil {
+				results <- updateFetch{index: index, url: candidate, err: err}
+				return
+			}
+			req.Header.Set("User-Agent", "go-music-dl/"+core.AppVersion)
+			req.Header.Set("Accept", "application/octet-stream")
+
+			resp, err := newUpdateHTTPClient().Do(req)
+			if err != nil {
+				results <- updateFetch{index: index, url: candidate, err: err}
+				return
+			}
+			if resp.StatusCode != http.StatusOK {
+				_ = resp.Body.Close()
+				results <- updateFetch{index: index, url: candidate, err: fmt.Errorf("HTTP %d", resp.StatusCode)}
+				return
+			}
+			results <- updateFetch{index: index, resp: resp, url: candidate}
+		}(index, candidate, ctx)
+	}
+
+	failures := make([]string, 0, len(candidates))
+	for i := 0; i < len(candidates); i++ {
+		result := <-results
+		if result.resp != nil {
+			for j, cancel := range cancels {
+				if j != result.index && cancel != nil {
+					cancel()
+				}
+			}
+			go func() {
+				for j := i + 1; j < len(candidates); j++ {
+					extra := <-results
+					if extra.resp != nil {
+						_ = extra.resp.Body.Close()
+					}
+				}
+			}()
+			return result.resp, result.url, failures, nil
+		}
+		failures = append(failures, fmt.Sprintf("%s：%s", sourceHost(result.url), strings.TrimSpace(result.err.Error())))
+	}
+	for _, cancel := range cancels {
+		if cancel != nil {
+			cancel()
+		}
+	}
+	return nil, "", failures, fmt.Errorf("所有下载线路都失败 —— %s", strings.Join(failures, "；"))
+}
+
+// copyUpdateBody 边下边报进度，最多每 120ms 刷新一次速度，避免刷屏。
 func copyUpdateBody(dst io.Writer, src io.Reader, total int64) (int64, error) {
 	buf := make([]byte, 64<<10)
 	var written int64
@@ -286,7 +441,7 @@ func copyUpdateBody(dst io.Writer, src io.Reader, total int64) (int64, error) {
 			}
 			written += int64(n)
 			now := time.Now()
-			if now.Sub(lastReport) >= 200*time.Millisecond {
+			if now.Sub(lastReport) >= 120*time.Millisecond {
 				speed := int64(float64(written-lastBytes) / now.Sub(lastReport).Seconds())
 				lastReport, lastBytes = now, written
 				installProgress.progress(written, total, speed)
@@ -350,7 +505,7 @@ func cleanupOldUpdateFiles(dir string) {
 		if entry.IsDir() {
 			continue
 		}
-		if strings.HasPrefix(name, ".soda-update-old-") || name == ".soda-update.new" {
+		if strings.HasPrefix(name, ".soda-update-old-") || name == ".soda-update-new" || name == ".soda-update.new" {
 			_ = os.Remove(filepath.Join(dir, name))
 		}
 	}

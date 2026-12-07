@@ -4402,3 +4402,53 @@ html[data-theme="dark"] .lan-url-code {
 /* 一键升级进度 */
 .app-update-progress { display:block; width:100%; height:8px; margin:12px 0 4px; accent-color:#2563eb; }
 .app-update-progress-text { display:block; font-size:12px; color:#64748b; margin-bottom:10px; }
+/* ===== 右上角新版本提醒（iOS 胶囊卡） ===== */
+.app-update-toast {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    z-index: 10060;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 340px;
+    padding: 11px 12px 11px 14px;
+    border-radius: 18px;
+    background: rgba(22, 22, 24, .76);
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, .34), 0 1px 0 rgba(255, 255, 255, .1) inset;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    color: #f5f5f7;
+    font-size: 13px;
+    animation: appUpdateToastIn .28s cubic-bezier(.22, .8, .28, 1);
+}
+html[data-theme="dark"] .app-update-toast { background: rgba(18, 18, 20, .82); }
+.app-update-toast-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #007aff;
+    box-shadow: 0 0 0 4px rgba(0, 122, 255, .16);
+}
+.app-update-toast-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.35; }
+.app-update-toast-title { font-weight: 600; white-space: nowrap; font-size: 13px; line-height: 1.35; }
+.app-update-toast-desc { font-size: 11.5px; line-height: 1.35; color: rgba(235, 235, 245, .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-update-toast-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+.app-update-toast-btn {
+    border: none;
+    border-radius: 12px;
+    padding: 6px 11px;
+    font-size: 12px;
+    line-height: 1.2;
+    cursor: pointer;
+    font-family: inherit;
+}
+.app-update-toast-btn.primary { background: #007aff; color: #fff; }
+.app-update-toast-btn.primary:hover { background: #0a84ff; }
+.app-update-toast-btn.ghost { background: rgba(120, 120, 128, .24); color: rgba(235, 235, 245, .72); }
+@keyframes appUpdateToastIn {
+    from { opacity: 0; transform: translateY(-8px) scale(.98); }
+    to { opacity: 1; transform: none; }
+}

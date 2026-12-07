@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -142,5 +143,70 @@ func TestFetchLatestGitHubReleaseFallsBackWhenProxyFails(t *testing.T) {
 	}
 	if release.TagName != "v3.0.0" {
 		t.Fatalf("expected origin to win when proxy fails, got tag %q", release.TagName)
+	}
+}
+
+func TestUpdateDownloadCandidatesPreferProxyThenOriginThenMirrors(t *testing.T) {
+	asset := "https://github.com/Wu0417/soda-music-downloader/releases/download/v1.2.6/Soda.Music.Downloader.exe"
+
+	withProxy := updateDownloadCandidates(asset, true, "https://proxy.example.com/")
+	if len(withProxy) != 2+len(updateDownloadMirrors) {
+		t.Fatalf("candidates with proxy = %d, want %d", len(withProxy), 2+len(updateDownloadMirrors))
+	}
+	if withProxy[0] != "https://proxy.example.com/"+asset {
+		t.Fatalf("first candidate = %q, want proxied asset", withProxy[0])
+	}
+	if withProxy[1] != asset {
+		t.Fatalf("second candidate = %q, want origin asset", withProxy[1])
+	}
+	if withProxy[2] != "https://ghfast.top/"+asset {
+		t.Fatalf("third candidate = %q, want ghfast mirror", withProxy[2])
+	}
+
+	// 代理关闭时不应出现代理候选，但直连与镜像仍要保留，保证国内可用。
+	withoutProxy := updateDownloadCandidates(asset, false, "https://gh-proxy.com/")
+	if len(withoutProxy) != 1+len(updateDownloadMirrors) {
+		t.Fatalf("candidates without proxy = %d, want %d", len(withoutProxy), 1+len(updateDownloadMirrors))
+	}
+	if withoutProxy[0] != asset {
+		t.Fatalf("origin should be first without proxy, got %q", withoutProxy[0])
+	}
+
+	// 空地址不产生候选，避免无意义的重试。
+	if got := updateDownloadCandidates("   ", true, "https://proxy.example.com/"); got != nil {
+		t.Fatalf("empty asset should yield nil candidates, got %v", got)
+	}
+}
+
+func TestRaceUpdateDownloadPicksFastestCandidate(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(6 * time.Second):
+			_, _ = w.Write([]byte("slow"))
+		case <-r.Context().Done():
+		}
+	}))
+	defer slow.Close()
+	fast := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "4")
+		_, _ = w.Write([]byte("fast"))
+	}))
+	defer fast.Close()
+
+	started := time.Now()
+	resp, source, _, err := raceUpdateDownload([]string{slow.URL, fast.URL})
+	if err != nil {
+		t.Fatalf("raceUpdateDownload error: %v", err)
+	}
+	defer resp.Body.Close()
+	if elapsed := time.Since(started); elapsed > 2*time.Second {
+		t.Fatalf("race took %v, want it to return on the fast candidate", elapsed)
+	}
+	if source != fast.URL {
+		t.Fatalf("source = %q, want fast candidate", source)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "fast" {
+		t.Fatalf("body = %q, want fast", body)
 	}
 }

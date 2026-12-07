@@ -4073,7 +4073,8 @@ document.addEventListener("DOMContentLoaded", function () {
   bindSettingsTabs();
   bindAuthFloat();
   refreshAuthFloat();
-  fetchWebSettings().finally(() => {
+  fetchWebSettings().finally(async () => {
+    await syncAppVersionOnBoot();
     maybeAutoCheckUpdate();
     initUpdateStatusCard();
   });
@@ -6345,11 +6346,69 @@ async function checkAppUpdate(options = {}) {
   }
 }
 
+const APP_VERSION_STORAGE_KEY = "musicdl:app_version";
+
+// 版本号变了就刷新界面上的版本文案（关于面板标题、检查状态）。
+function updateVersionLabels(version) {
+  const label = version ? `v${version}` : "";
+  if (!label) return;
+  const title = document.getElementById("appUpdateTitle");
+  if (title && /^关于 Soda Music Downloader/.test(title.textContent || "")) {
+    title.textContent = `关于 Soda Music Downloader ${label}`;
+  }
+}
+
+// 启动时比对「当前运行的版本」与「上次记录的版本」：
+// 刚升级完（两者不同）就清掉旧的检查时间与忽略记录，重新去仓库拉一次版本，
+// 避免升级后界面还停在旧版本、或还提示有新版本。
+async function syncAppVersionOnBoot() {
+  let running = "";
+  try {
+    const response = await fetch(`${API_ROOT}/app_version`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    });
+    if (response.ok) {
+      const data = await response.json().catch(() => null);
+      running = String((data && data.version) || "").replace(/^v/i, "");
+    }
+  } catch (_) {
+    return;
+  }
+  if (!running) return;
+
+  let previous = "";
+  try {
+    previous = localStorage.getItem(APP_VERSION_STORAGE_KEY) || "";
+  } catch (_) {}
+
+  if (previous && previous !== running) {
+    try {
+      localStorage.setItem("musicdl:update_checked_at", "0");
+      localStorage.removeItem("musicdl:update_dismissed_version");
+    } catch (_) {}
+    const banner = document.getElementById("appUpdateBanner");
+    if (banner) banner.remove();
+    updateVersionLabels(running);
+    showToast("已更新", `当前版本 v${running}`, "success", 4000);
+  }
+
+  try {
+    localStorage.setItem(APP_VERSION_STORAGE_KEY, running);
+  } catch (_) {}
+}
 async function maybeAutoCheckUpdate() {
   if (!webSettings.autoCheckUpdate) return;
 
-  // 服务端每 6 小时查一次仓库并缓存，这里先零等待读缓存。
-  const cached = await fetchCachedUpdate();
+  // 服务端每 6 小时查一次仓库并缓存。刚启动/刚升级时缓存可能还没建立，
+  // 所以这里最多等约 18 秒，拿到结果再决定是否提醒，避免漏报。
+  let cached = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    cached = await fetchCachedUpdate();
+    if (cached) break;
+    await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 3000 : 5000));
+    if (!webSettings.autoCheckUpdate) return;
+  }
   if (cached && cached.update_available) {
     showUpdateBanner(cached);
     return;
@@ -6395,63 +6454,49 @@ function showUpdateBanner(info) {
   const latest = String(info.latest_version || "");
   const current = String(info.current_version || "");
   if (!latest || latest === updateDismissedVersion()) return;
-  if (document.getElementById("appUpdateBanner")) return;
+  const previous = document.getElementById("appUpdateBanner");
+  if (previous) previous.remove();
 
   const banner = document.createElement("div");
   banner.id = "appUpdateBanner";
-  banner.style.cssText = [
-    "position:fixed",
-    "right:20px",
-    "bottom:20px",
-    "z-index:9999",
-    "max-width:340px",
-    "padding:14px 16px",
-    "border-radius:14px",
-    "background:#ffffff",
-    "box-shadow:0 12px 32px rgba(15,23,42,.18)",
-    "border:1px solid rgba(15,23,42,.08)",
-    "font-size:13px",
-    "line-height:1.6",
-    "color:#0f172a",
-  ].join(";");
+  banner.className = "app-update-toast";
+  banner.setAttribute("role", "status");
 
+  const dot = document.createElement("span");
+  dot.className = "app-update-toast-dot";
+
+  const body = document.createElement("div");
+  body.className = "app-update-toast-body";
   const title = document.createElement("div");
-  title.style.cssText = "font-weight:600;margin-bottom:4px;";
-  title.textContent = `发现新版本 v${latest}`;
+  title.className = "app-update-toast-title";
+  title.textContent = `有新版本 v${latest}`;
   const desc = document.createElement("div");
-  desc.style.cssText = "color:#64748b;margin-bottom:10px;";
-  desc.textContent = `当前 v${current || "-"}，仓库最新 v${latest}`;
+  desc.className = "app-update-toast-desc";
+  desc.textContent = `当前 v${current || "-"} · 可直接升级`;
+  body.append(title, desc);
 
   const actions = document.createElement("div");
-  actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
+  actions.className = "app-update-toast-actions";
 
   const later = document.createElement("button");
   later.type = "button";
-  later.textContent = "忽略此版本";
-  later.style.cssText =
-    "border:1px solid rgba(15,23,42,.12);background:#f8fafc;border-radius:9px;padding:6px 12px;font-size:12px;cursor:pointer;color:#475569;";
-  later.addEventListener("click", () => {
-    try {
-      localStorage.setItem("musicdl:update_dismissed_version", latest);
-    } catch (_) {}
-    banner.remove();
-  });
+  later.className = "app-update-toast-btn ghost";
+  later.textContent = "稍后";
+  later.addEventListener("click", () => banner.remove());
 
-  const view = document.createElement("button");
-  view.type = "button";
-  view.textContent = "查看更新";
-  view.style.cssText =
-    "border:none;background:#007aff;color:#fff;border-radius:9px;padding:6px 14px;font-size:12px;cursor:pointer;";
-  view.addEventListener("click", () => {
+  const upgrade = document.createElement("button");
+  upgrade.type = "button";
+  upgrade.className = "app-update-toast-btn primary";
+  upgrade.textContent = "升级";
+  upgrade.addEventListener("click", () => {
     banner.remove();
     openUpdateModal(info);
   });
 
-  actions.append(later, view);
-  banner.append(title, desc, actions);
+  actions.append(later, upgrade);
+  banner.append(dot, body, actions);
   document.body.appendChild(banner);
 }
-
 // 把发布说明里的 Markdown 粗文本渲染成简洁条目：## 作为分组标题，- 作为列表项。
 function renderUpdateNotes(rawBody) {
   const box = document.getElementById("appUpdateNotes");
@@ -13455,9 +13500,15 @@ function pollUpdateInstallProgress() {
         bar.value = percent;
       }
       if (text) {
-        if (data.stage === "downloading") {
+        if (data.stage === "connecting") {
+          const source = data.source ? `（${data.source}）` : "";
+          text.textContent = `正在连接下载节点${source}…`;
+        } else if (data.stage === "downloading") {
           const speed = formatUpdateSpeed(data.speed);
-          text.textContent = `正在下载 v${data.version || ""}：${percent}%${speed ? ` · ${speed}` : ""}`;
+          const bytes = Number(data.total) > 0
+            ? ` · ${(Number(data.downloaded || 0) / 1048576).toFixed(1)}/${(Number(data.total) / 1048576).toFixed(1)} MB`
+            : "";
+          text.textContent = `正在下载 v${data.version || ""}：${percent}%${speed ? ` · ${speed}` : ""}${bytes}`;
         } else if (data.stage === "verifying") {
           text.textContent = "下载完成，正在校验 SHA256…";
         } else if (data.stage === "installing") {
@@ -13472,7 +13523,11 @@ function pollUpdateInstallProgress() {
           showToast("升级失败", data.error || "下载或替换失败", "error");
         }
       }
-      if (data.stage === "restarting") stopUpdateProgressPolling();
+      if (data.stage === "restarting") {
+        stopUpdateProgressPolling();
+        // 新进程启动后重新加载页面，版本号、更新提醒都会跟着刷新。
+        window.setTimeout(() => window.location.reload(), 3500);
+      }
     } catch (_) {}
   }, 800);
 }

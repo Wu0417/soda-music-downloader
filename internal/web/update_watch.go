@@ -111,15 +111,15 @@ func registerReleaseWatchRoutes(api *gin.RouterGroup) {
 		snapshot := currentReleaseSnapshot()
 		if snapshot == nil {
 			c.JSON(http.StatusOK, gin.H{
-				"ready":           false,
-				"current_version": core.AppVersion,
+				"ready":            false,
+				"current_version":  core.AppVersion,
 				"update_available": false,
-				"message":         "正在检查最新版本",
+				"message":          "正在检查最新版本",
 			})
 			return
 		}
 		payload := gin.H{
-			"ready":     snapshot.Err == "" || snapshot.Info.LatestVersion != "",
+			"ready":      snapshot.Err == "" || snapshot.Info.LatestVersion != "",
 			"checked_at": snapshot.CheckedAt,
 		}
 		if snapshot.Err != "" {
@@ -139,6 +139,11 @@ func registerReleaseWatchRoutes(api *gin.RouterGroup) {
 		c.JSON(http.StatusOK, payload)
 	})
 
+	// 当前运行版本：前端启动时用它判断「刚升级完的版本是否已经生效」。
+	api.GET("/app_version", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		c.JSON(http.StatusOK, gin.H{"version": core.AppVersion})
+	})
 	// 手动刷新：可指定仓库，便于切仓库或临时排查。
 	api.POST("/app_update/refresh", func(c *gin.Context) {
 		settings := core.GetWebSettings()
