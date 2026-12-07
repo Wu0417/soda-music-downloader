@@ -64,33 +64,44 @@ jobs:
             Copy-Item "packaging\plugins\$p\plugin.json" "plugins\$p\plugin.json" -Force
           }
 
-      - name: Stage portable package
+      - name: Stage files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $pkg = "portable\$name"
+          New-Item -ItemType Directory -Force -Path "$pkg\plugins", "$pkg\node-src", "$pkg\node-unm" | Out-Null
+          Copy-Item 'Soda Music Downloader.exe' $pkg -Force
+          Copy-Item 'music-dl.exe' $pkg -Force
+          Copy-Item 'packaging\app.ico' $pkg -Force
+          Get-ChildItem 'packaging' -Filter '*.txt' -File | Copy-Item -Destination $pkg -Force
+          Copy-Item 'plugins\*' "$pkg\plugins" -Recurse -Force
+          Copy-Item 'packaging\node-src\*' "$pkg\node-src" -Recurse -Force
+          Copy-Item 'packaging\node-unm\*' "$pkg\node-unm" -Recurse -Force
+          Get-ChildItem $pkg | Select-Object Name | Out-String | Write-Host
+
+      - name: Install UNM node deps
+        shell: pwsh
+        run: |
+          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $dir = "portable\$name\node-unm"
+          npm install --prefix $dir --omit=dev --no-audit --no-fund --registry=https://registry.npmmirror.com 2>&1 | Write-Host
+          if ($LASTEXITCODE -ne 0) { Write-Host "npm install failed: $LASTEXITCODE"; exit 1 }
+          if (-not (Test-Path "$dir\node_modules\@unblockneteasemusic\server\precompiled\app.js")) { Write-Host 'unm payload missing'; exit 1 }
+
+      - name: Create zip
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ steps.ver.outputs.tag }}"
           $name = "Soda-Music-Downloader-$tag"
-          $pkg = "portable\$name"
-          New-Item -ItemType Directory -Force -Path $pkg | Out-Null
-          Copy-Item 'Soda Music Downloader.exe' $pkg -Force
-          Copy-Item 'music-dl.exe' $pkg -Force
-          Copy-Item 'packaging\app.ico' $pkg -Force
-          Get-ChildItem 'packaging' -Filter '*.txt' -File | Copy-Item -Destination $pkg -Force
-          Copy-Item 'plugins' "$pkg\plugins" -Recurse -Force
-          Copy-Item 'packaging\node-src' "$pkg\node-src" -Recurse -Force
-          New-Item -ItemType Directory -Force -Path "$pkg\node-unm" | Out-Null
-          Copy-Item 'packaging\node-unm\package.json' "$pkg\node-unm\" -Force
-          Copy-Item 'packaging\node-unm\start-unm.cmd' "$pkg\node-unm\" -Force
-          Push-Location "$pkg\node-unm"
-          npm install --omit=dev --no-audit --no-fund --registry=https://registry.npmmirror.com
-          if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
-          Pop-Location
           $zip = "$name-win64.zip"
           if (Test-Path $zip) { Remove-Item $zip -Force }
           Push-Location 'portable'
           tar -a -c -f "..\$zip" $name
-          if ($LASTEXITCODE -ne 0) { throw 'zip failed' }
+          $code = $LASTEXITCODE
           Pop-Location
+          if ($code -ne 0) { Write-Host "tar exit $code"; exit 1 }
           $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
           Write-Host "zip ready: $zip ($mb MB)"
 
