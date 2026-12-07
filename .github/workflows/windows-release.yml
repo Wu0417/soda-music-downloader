@@ -93,6 +93,7 @@ jobs:
             Write-Host "exit=$LASTEXITCODE"
           }
           if (Test-Path $app) { Write-Host 'unm deps ready' } else { Write-Host 'WARN: unm deps missing, start-unm.cmd 首次运行会自动安装' }
+          exit 0
 
       - name: Create zip
         shell: pwsh
