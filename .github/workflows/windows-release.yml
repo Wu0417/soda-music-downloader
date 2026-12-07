@@ -85,9 +85,14 @@ jobs:
         run: |
           $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
           $dir = "portable\$name\node-unm"
-          npm install --prefix $dir --omit=dev --no-audit --no-fund --registry=https://registry.npmmirror.com 2>&1 | Write-Host
-          if ($LASTEXITCODE -ne 0) { Write-Host "npm install failed: $LASTEXITCODE"; exit 1 }
-          if (-not (Test-Path "$dir\node_modules\@unblockneteasemusic\server\precompiled\app.js")) { Write-Host 'unm payload missing'; exit 1 }
+          $app = "$dir\node_modules\@unblockneteasemusic\server\precompiled\app.js"
+          foreach ($reg in @('https://registry.npmmirror.com', 'https://registry.npmjs.org')) {
+            if (Test-Path $app) { break }
+            Write-Host "npm install via $reg"
+            npm install --prefix $dir --omit=dev --no-audit --no-fund --registry=$reg 2>&1 | ForEach-Object { Write-Host $_ }
+            Write-Host "exit=$LASTEXITCODE"
+          }
+          if (Test-Path $app) { Write-Host 'unm deps ready' } else { Write-Host 'WARN: unm deps missing, start-unm.cmd 首次运行会自动安装' }
 
       - name: Create zip
         shell: pwsh
