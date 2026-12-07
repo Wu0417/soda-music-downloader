@@ -184,7 +184,7 @@ func InitDB() {
 	}
 
 	var err error
-	db, err = gorm.Open(sqlite.Open(dbPath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"), &gorm.Config{})
+	db, err = gorm.Open(sqlite.Open(core.SQLiteDSN(dbPath, "foreign_keys(1)")), &gorm.Config{})
 	if err != nil {
 		panic("Failed to connect to SQLite: " + err.Error())
 	}
@@ -240,7 +240,7 @@ func migrateLegacyFavorites(unifiedPath string) error {
 		return nil
 	}
 
-	legacyDB, err := gorm.Open(sqlite.Open(legacyPath+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"), &gorm.Config{})
+	legacyDB, err := gorm.Open(sqlite.Open(core.SQLiteDSN(legacyPath, "foreign_keys(1)")), &gorm.Config{})
 	if err != nil {
 		return err
 	}

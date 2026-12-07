@@ -145,6 +145,15 @@ func SaveSongToFileWithoutLyricsSidecar(song *model.Song, outDir string, withCov
 }
 
 func saveSongToFileWithTemplate(song *model.Song, outDir string, withCover bool, withLyrics bool, filenameTemplate string, exportLyrics bool) (*DownloadedSong, error) {
+	// 不需要内联元数据时直接流式落盘：不把整首歌读进内存，批量下载时 GC 压力显著下降。
+	// 任何异常都回退到下面的整段缓冲路径，行为与改动前一致。
+	if CanStreamSave(song, withCover, withLyrics, exportLyrics) {
+		if streamed, streamErr := SaveSongStreamingToFile(song, outDir, filenameTemplate); streamErr == nil {
+			return streamed, nil
+		} else if PerfLogEnabled() {
+			log.Printf("[perf] streaming save fell back for %s/%s: %v", song.Source, song.ID, streamErr)
+		}
+	}
 	result, err := downloadSongDataWithTemplate(
 		song,
 		withCover,
@@ -175,6 +184,9 @@ func saveDownloadedSongToFileWithLyricSidecar(result *DownloadedSong, outDir str
 
 	fileName := sanitizeDownloadRelativePath(result.Filename)
 	filePath := filepath.Join(targetDir, fileName)
+	// 两个下载 worker 并行时，同一目标文件必须串行写入，否则会静默互相覆盖。
+	unlockPath := lockDownloadPath(filePath)
+	defer unlockPath()
 	if err := os.MkdirAll(filepath.Dir(filePath), 0755); err != nil {
 		return nil, err
 	}

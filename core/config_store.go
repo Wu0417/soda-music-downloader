@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/glebarez/sqlite"
@@ -120,7 +121,17 @@ var (
 	configDB      *gorm.DB
 	configInit    sync.Once
 	configInitErr error
+
+	// 设置项缓存：GetWebSettings 有 50 多处调用，其中包含「每首歌存盘一次」的热路径。
+	// 之前每次都查库 + JSON 反序列化 + 字段规范化，批量下载时等于在主流程上串行插了几千次数据库往返。
+	webSettingsCache     atomic.Pointer[WebSettings]
+	webSettingsCacheAt   atomic.Int64
+	webSettingsCachePath atomic.Pointer[string]
 )
+
+// webSettingsCacheTTL 决定缓存最长存活时间；超时后重新读库，
+// 保证另一个进程（桌面版 / CLI 同时运行）改了设置也能在 2 秒内被看见。
+const webSettingsCacheTTL = 2 * time.Second
 
 func configDBPath() string {
 	if path := strings.TrimSpace(os.Getenv("MUSIC_DL_CONFIG_DB")); path != "" {
@@ -145,6 +156,7 @@ func CloseConfigDB() error {
 		return err
 	}
 	closeErr := sqlDB.Close()
+	invalidateWebSettingsCache()
 	configDB = nil
 	configInitErr = nil
 	configInit = sync.Once{}
@@ -166,7 +178,7 @@ func ensureConfigDB() error {
 			return
 		}
 
-		db, err := gorm.Open(sqlite.Open(dbPath+"?_pragma=busy_timeout(5000)"), &gorm.Config{})
+		db, err := gorm.Open(sqlite.Open(SQLiteDSN(dbPath)), &gorm.Config{})
 		if err != nil {
 			configInitErr = err
 			return
@@ -629,6 +641,45 @@ func normalizeSodaClientDir(dir string) string {
 }
 
 func GetWebSettings() WebSettings {
+	if settings, ok := cachedWebSettings(); ok {
+		return settings
+	}
+	settings := loadWebSettings()
+	storeWebSettingsCache(settings)
+	return settings
+}
+
+func cachedWebSettings() (WebSettings, bool) {
+	cached := webSettingsCache.Load()
+	if cached == nil {
+		return WebSettings{}, false
+	}
+	// 缓存必须与当前数据库文件同源：切换配置库（测试 / 便携模式）时不能串用旧值。
+	if path := webSettingsCachePath.Load(); path == nil || *path != filepath.Clean(configDBPath()) {
+		return WebSettings{}, false
+	}
+	stamp := webSettingsCacheAt.Load()
+	if stamp == 0 || time.Since(time.Unix(0, stamp)) > webSettingsCacheTTL {
+		return WebSettings{}, false
+	}
+	return *cached, true
+}
+
+func storeWebSettingsCache(settings WebSettings) {
+	cached := settings
+	path := filepath.Clean(configDBPath())
+	webSettingsCache.Store(&cached)
+	webSettingsCachePath.Store(&path)
+	webSettingsCacheAt.Store(time.Now().UnixNano())
+}
+
+func invalidateWebSettingsCache() {
+	webSettingsCache.Store(nil)
+	webSettingsCachePath.Store(nil)
+	webSettingsCacheAt.Store(0)
+}
+
+func loadWebSettings() WebSettings {
 	settings := defaultWebSettings()
 	if err := ensureConfigDB(); err != nil {
 		return settings
@@ -668,13 +719,21 @@ func SaveWebSettings(settings WebSettings) error {
 		return err
 	}
 
-	return configDB.Clauses(clause.OnConflict{
+	err = configDB.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "key"}},
 		DoUpdates: clause.AssignmentColumns([]string{"value", "updated_at"}),
 	}).Create(&configKV{
 		Key:   webSettingsKey,
 		Value: string(data),
 	}).Error
+	if err != nil {
+		// 写入失败时清掉缓存，避免继续返回「看起来已保存」的旧值。
+		invalidateWebSettingsCache()
+		return err
+	}
+	// 写入成功立刻刷新，紧接着的读取不会拿到旧设置。
+	storeWebSettingsCache(settings)
+	return nil
 }
 
 func GetWebAuthSettings() (WebAuthSettings, error) {
