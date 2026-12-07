@@ -72,6 +72,8 @@
     {{template "song_list" .}}
 </div>
 
+{{if .SongsJSON}}<script type="application/json" id="search-songs-data">{{.SongsJSON}}</script>{{end}}
+
 {{template "modals" .}}
 
 <div id="aplayer"></div>

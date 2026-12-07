@@ -493,6 +493,14 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 		totalCount = len(playlists)
 	}
 
+	// 把本次搜索的完整结果随页面下发，播放全部时直接用，避免再次搜索拿到不一致的歌单。
+	allSongsJSON := ""
+	if len(songs) > 0 {
+		if raw, err := json.Marshal(songs); err == nil {
+			allSongsJSON = string(raw)
+		}
+	}
+
 	totalPages := 1
 	pageStart := 0
 	pageEnd := totalCount
@@ -524,6 +532,7 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 	}
 	c.HTML(200, "index.html", gin.H{
 		"Result":                  songs,
+		"SongsJSON":               template.JS(allSongsJSON),
 		"Playlists":               playlists,
 		"Page":                    page,
 		"PageSize":                pageSize,
@@ -703,6 +712,54 @@ func StartWithOptions(port string, opts StartOptions) {
 		})
 	})
 
+	// 本机服务（网易云 UNM 解锁 / 多平台源服务）状态；启动时后端也会尝试自动拉起。
+	go core.EnsureUnmServer()
+	go core.EnsureNodeSrc()
+	configAPI.GET("/svc_status", func(c *gin.Context) {
+		key := strings.TrimSpace(c.Query("key"))
+		if key == "" {
+			c.JSON(http.StatusOK, gin.H{"services": core.LocalServiceList()})
+			return
+		}
+		info, ok := core.LocalServiceStatus(key)
+		if !ok {
+			c.JSON(http.StatusNotFound, gin.H{"error": "unknown service"})
+			return
+		}
+		c.JSON(http.StatusOK, info)
+	})
+	configAPI.POST("/svc_start", func(c *gin.Context) {
+		key := strings.TrimSpace(c.Query("key"))
+		available := core.LocalServiceStart(key)
+		info, _ := core.LocalServiceStatus(key)
+		c.JSON(http.StatusOK, gin.H{"key": key, "available": available, "service": info})
+	})
+	configAPI.POST("/svc_stop", func(c *gin.Context) {
+		key := strings.TrimSpace(c.Query("key"))
+		stopped := core.LocalServiceStop(key)
+		info, _ := core.LocalServiceStatus(key)
+		c.JSON(http.StatusOK, gin.H{"key": key, "stopped": stopped, "service": info})
+	})
+	configAPI.POST("/unm_stop", func(c *gin.Context) {
+		stopped := core.LocalServiceStop("unm")
+		c.JSON(http.StatusOK, gin.H{"stopped": stopped, "available": core.UnmAvailable()})
+	})
+	configAPI.POST("/unm_start", func(c *gin.Context) {
+		available := core.EnsureUnmServer()
+		c.JSON(http.StatusOK, gin.H{
+			"available": available,
+			"name":      "网易云·UNM 解锁",
+		})
+	})
+	configAPI.GET("/unm_status", func(c *gin.Context) {
+		available := core.UnmAvailable()
+		c.JSON(http.StatusOK, gin.H{
+			"available": available,
+			"name":      "网易云·UNM 解锁",
+			"detail":    "网易云无版权/会员曲目由本机 Node 代理兜底取流",
+		})
+	})
+
 	configAPI.HEAD("/cookies", func(c *gin.Context) { c.Status(http.StatusNoContent) })
 	configAPI.GET("/cookies", func(c *gin.Context) { c.JSON(200, core.CM.GetAll()) })
 	configAPI.POST("/cookies", func(c *gin.Context) {
@@ -828,6 +885,8 @@ func StartWithOptions(port string, opts StartOptions) {
 	go core.GetAllAudioQualityOptions()
 	// Cookie 体检、启动自检与诊断包导出。
 	RegisterMaintenanceRoutes(configAPI)
+	// 懒人模式：Cookie 择优 + 体检 + 可用搜索源排序一次完成。
+	registerLazyModeRoutes(configAPI)
 
 	queue, err := core.OpenDownloadQueue()
 	if err != nil {

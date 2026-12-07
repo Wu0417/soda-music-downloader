@@ -316,15 +316,44 @@ func decryptChromiumValue(key []byte, hostKey string, encrypted []byte) (string,
 	if err != nil {
 		return "", err
 	}
-	// Chrome 130+ 在明文前拼了 32 字节的 host 摘要。
+	// Chrome 130+ 在明文前拼了 32 字节的 host 摘要；不同版本算摘要的输入不完全一样，
+	// 这里把常见写法都试一遍，都不匹配时按「前 32 字节不是可打印字符」兜底剥掉。
 	if len(plain) > 32 {
-		sum := sha256.Sum256([]byte(strings.TrimPrefix(strings.ToLower(hostKey), ".")))
-		head := plain[:32]
-		if len(head) == 32 && equalBytes(head, sum[:]) {
+		host := strings.ToLower(strings.TrimPrefix(hostKey, "."))
+		candidates := [][]byte{
+			hashHost(hostKey),
+			hashHost(strings.ToLower(hostKey)),
+			hashHost(host),
+			hashHost("." + host),
+		}
+		stripped := false
+		for _, want := range candidates {
+			if equalBytes(plain[:32], want) {
+				plain = plain[32:]
+				stripped = true
+				break
+			}
+		}
+		if !stripped && !printableHead(plain[:32]) {
 			plain = plain[32:]
 		}
 	}
 	return string(plain), nil
+}
+
+func hashHost(host string) []byte {
+	sum := sha256.Sum256([]byte(host))
+	return sum[:]
+}
+
+// printableHead 判断前 32 字节是不是正常的可打印字符（Cookie 值基本都是 ASCII）。
+func printableHead(head []byte) bool {
+	for _, b := range head {
+		if b < 0x20 || b > 0x7e {
+			return false
+		}
+	}
+	return true
 }
 
 func equalBytes(a, b []byte) bool {

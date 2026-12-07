@@ -33,3 +33,6 @@ test_import.txt
 sync_and_pr.bat
 docker/
 tmp/
+.host-cache
+node_modules/
+node-unm/

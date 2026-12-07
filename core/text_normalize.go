@@ -56,3 +56,7 @@ func NormalizeSongForDownload(song *model.Song) *model.Song {
 	normalized.Album = normalizeVariantText(normalized.Album)
 	return &normalized
 }
+
+// NormalizeMatchText 供搜索匹配使用的归一化：去掉零宽字符、做 NFKC、繁转简。
+// 调用方可以在此基础上继续去掉空白与标点做模糊比对。
+func NormalizeMatchText(value string) string { return normalizeVariantText(value) }

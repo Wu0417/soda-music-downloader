@@ -1549,6 +1549,41 @@ body.toolbar-labels .rt-page-num { font-size: 12px; }
     font-size: 12px;
     line-height: 1.5;
 }
+.usage-guide-note-warn {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid #fcd34d;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #92400e;
+}
+.usage-guide-note-warn strong {
+    color: #b45309;
+}
+.cookie-login-notice {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid #fcd34d;
+    border-radius: 10px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.6;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.cookie-login-notice strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #b45309;
+    font-size: 13px;
+    font-weight: 700;
+}
+.cookie-login-notice span {
+    color: #92400e;
+}
 .cookie-capture-guide {
     margin: 0 0 14px;
     padding: 12px 14px;
@@ -5659,13 +5694,11 @@ html[data-theme="dark"] body > .aplayer-lrc p.aplayer-lrc-current {
 }
 /* 播放清单：工具条 + 整行列表各自占位，滚到底时最后一行完整露出，底部与播放条留出间距 */
 .aplayer.aplayer-fixed .aplayer-list {
-    display: flex !important;
-    flex-direction: column !important;
     max-height: min(58vh, calc(59px + 43px * 6 + 8px)) !important;
 }
 .aplayer.aplayer-fixed .aplayer-list ol {
-    flex: 1 1 auto;
-    min-height: 0;
+    /* 按 6 整行给滚动区定高，工具条之外不会再溢出遮挡末行 */
+    max-height: calc(43px * 6 + 8px) !important;
     /* 留出末行自带的下外边距，滚到底时最后一行完整露出 */
     padding-bottom: 8px !important;
 }
@@ -5693,4 +5726,20 @@ body > .aplayer-lrc .aplayer-lrc-contents {
 }
 html[data-theme="dark"] .cookie-health-toggle {
     border-color: rgba(255, 255, 255, 0.16);
+}
+/* 平台 Cookie 面板里的「网易云·UNM 解锁」服务状态 */
+.unm-service-status {
+    margin-left: auto;
+    padding-right: 10px;
+    font-size: 13px;
+    white-space: nowrap;
+    color: #8a9099;
+}
+
+.unm-service-status.is-online {
+    color: #2fae6e;
+}
+
+.unm-service-status.is-offline {
+    color: #d2694a;
 }

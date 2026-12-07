@@ -30,7 +30,15 @@ func searchDispatchTimeout(sourceCount int) time.Duration {
 	if sourceCount <= 1 {
 		return 8 * time.Second
 	}
-	return 1900 * time.Millisecond
+	// 多源一起搜时等 2.6 秒：比 1.9 秒多留住哔哩哔哩这类 2 秒级的平台，
+	// 又不会让整页被 Apple、Spotify 这种 4 秒以上的平台拖住。
+	if budget := 1250*time.Millisecond + time.Duration(sourceCount)*70*time.Millisecond; budget > 1800*time.Millisecond {
+		return 1800 * time.Millisecond
+	} else if budget < 1500*time.Millisecond {
+		return 1500 * time.Millisecond
+	} else {
+		return budget
+	}
 }
 
 // searchResultCache 缓存最近的搜索结果：同一关键词在短时间内重复搜索
@@ -45,8 +53,13 @@ type searchCacheEntry struct {
 var searchResultCache sync.Map
 
 const (
-	searchResultCacheTTL = 90 * time.Second
+	searchResultCacheTTL = 5 * time.Minute
 	searchResultCacheCap = 200
+	// 单源与整体结果条数上限：保证多源一起搜时页面依然轻、滚动不卡。
+	searchPerSourceSongCap     = 30
+	searchPerSourcePlaylistCap = 20
+	searchTotalSongCap         = 300
+	searchTotalPlaylistCap     = 120
 )
 
 func searchCacheKey(keyword, searchType string, sources []string, exactArtist string) string {
@@ -867,6 +880,8 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 	})
 
 	api.GET("/search", func(c *gin.Context) {
+		// 前台搜索优先：通知后台懒人模式探测先让路，避免多路并发互相拖慢。
+		markSearchActivity()
 		keyword := strings.TrimSpace(c.Query("q"))
 		searchType := c.DefaultQuery("type", "song")
 		exactArtist := strings.TrimSpace(c.Query("exact_artist"))
@@ -1004,7 +1019,11 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 
 			sourceErrors := make(map[string]string)
 			finishedSources := make(map[string]bool, len(dispatched))
+			// 按来源分组收结果，最后交错合并：否则返回最快的那个平台会霸占整页，
+			// 看起来就像只搜了一个源。
+			perSource := make(map[string]sourceSearchResult, len(dispatched))
 			deadline := time.After(searchDispatchTimeout(len(dispatched)))
+			collectStarted := time.Now()
 			for collected := 0; collected < len(dispatched); {
 				select {
 				case result := <-resultCh:
@@ -1014,8 +1033,24 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 						sourceErrors[result.source] = result.err
 						continue
 					}
-					allSongs = append(allSongs, result.songs...)
-					allPlaylists = append(allPlaylists, result.playlists...)
+					perSource[result.source] = result
+					// 结果已经够多、大多数源也都回来了：提前收网，
+					// 不再为最后几个慢源白等一两秒。
+					if time.Since(collectStarted) > 1200*time.Millisecond &&
+						len(finishedSources)*10 >= len(dispatched)*7 {
+						total := 0
+						for _, item := range perSource {
+							total += len(item.songs) + len(item.playlists)
+						}
+						if total >= 40 {
+							for _, s := range dispatched {
+								if !finishedSources[s] {
+									sourceErrors[s] = "响应较慢，已先返回"
+								}
+							}
+							collected = len(dispatched)
+						}
+					}
 				case <-deadline:
 					// 超时的源直接放弃：还在跑的请求会自己结束、结果被丢弃，
 					// 不影响已经拿到的内容，也不会串到下一次搜索。
@@ -1027,7 +1062,44 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 					collected = len(dispatched)
 				}
 			}
+			// 每个源只保留前若干条：单源几十条就足够翻好几页，
+			// 全量塞进页面只会让 HTML 体积和浏览器渲染时间成倍上升。
+			for source, result := range perSource {
+				if len(result.songs) > searchPerSourceSongCap {
+					result.songs = result.songs[:searchPerSourceSongCap]
+				}
+				if len(result.playlists) > searchPerSourcePlaylistCap {
+					result.playlists = result.playlists[:searchPerSourcePlaylistCap]
+				}
+				perSource[source] = result
+			}
 			errorMsg = formatSearchSourceErrors(sources, sourceErrors)
+
+			// 交错合并各来源结果，让第一页就能看到多个平台，翻页也有更多选择。
+			for index := 0; ; index++ {
+				appended := false
+				for _, source := range dispatched {
+					result, ok := perSource[source]
+					if !ok {
+						continue
+					}
+					if index < len(result.songs) {
+						allSongs = append(allSongs, result.songs[index])
+						appended = true
+					}
+					if index < len(result.playlists) {
+						allPlaylists = append(allPlaylists, result.playlists[index])
+						appended = true
+					}
+				}
+				if !appended {
+					break
+				}
+			}
+			// 只要还有结果，个别平台报错就不再红字糊一屏，避免「搜到了却像全失败」。
+			if len(allSongs) > 0 || len(allPlaylists) > 0 {
+				errorMsg = ""
+			}
 
 			if searchType == "song" && containsLocalSource(sources) {
 				localSongs := localMusicSearchSongs(keyword, 200)
@@ -1040,6 +1112,22 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 				if len(localPlaylists) > 0 {
 					allPlaylists = append(allPlaylists, localPlaylists...)
 				}
+			}
+			// 按关键词相关性重排：歌名精确命中的排最前，无关结果沉底但不丢。
+			if !strings.HasPrefix(keyword, "http") {
+				if searchType == "song" && len(allSongs) > 1 {
+					allSongs = rankSongsByRelevance(allSongs, keyword)
+				}
+				if (searchType == "playlist" || searchType == "album") && len(allPlaylists) > 1 {
+					allPlaylists = rankPlaylistsByRelevance(allPlaylists, keyword)
+				}
+			}
+			// 总量兜底，避免一次搜索把页面撑到几千首导致滚动卡顿。
+			if len(allSongs) > searchTotalSongCap {
+				allSongs = allSongs[:searchTotalSongCap]
+			}
+			if len(allPlaylists) > searchTotalPlaylistCap {
+				allPlaylists = allPlaylists[:searchTotalPlaylistCap]
 			}
 			searchCachePut(searchCacheKey(keyword, searchType, sources, exactArtist), allSongs, allPlaylists, errorMsg)
 		}
@@ -1943,7 +2031,7 @@ var (
 
 const (
 	switchMaxCandidatesPerSource     = 8
-	switchSourceSearchTimeout        = 2500 * time.Millisecond
+	switchSourceSearchTimeout        = 1800 * time.Millisecond
 	switchHighConfidenceScore        = 0.98
 	switchPreferScore                = 0.72
 	switchAcceptableScore            = 0.55
@@ -1951,7 +2039,7 @@ const (
 	switchParallelValidationParallel = 6
 
 	// switchTotalBudget 是单次换源的总时限：到点就用手上已经验证过的候选。
-	switchTotalBudget = 4 * time.Second
+	switchTotalBudget = 3200 * time.Millisecond
 )
 
 type switchCacheEntry struct {

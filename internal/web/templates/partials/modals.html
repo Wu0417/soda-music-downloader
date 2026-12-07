@@ -528,16 +528,17 @@
             </section>
 
             <section id="settings-panel-cookies" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-cookies" data-settings-panel="cookies" hidden>
-                <p class="settings-panel-hint">Cookie 只保存在当前服务器的配置库中。平台登录后通常可获得更完整的音质和歌单信息。</p>
+                <div class="cookie-login-notice">
+                    <strong><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 要读取你在各平台自己的歌单，必须先登录对应平台</strong>
+                    <span>不登录只能搜公开曲库；登录后才能读取你的收藏歌单、自建歌单和「我喜欢的音乐」，以及会员音质和更完整的曲目。点每张卡片的「内置登录」，在弹出的窗口里登录完，关掉窗口就会自动保存 Cookie；也可以手动粘贴。Cookie 只保存在本机的配置库里。</span>
+                </div>
                 <div class="cookie-item">
-                    <label for="cookie-auto-pick">Cookie 自动择优（全部平台）</label>
-                    <button type="button" class="btn-pill btn-pill-switch" id="cookie-auto-pick" onclick="autoPickAllCookies()">
-                        <i class="fa-solid fa-bolt" aria-hidden="true"></i> 自动选用可用的最快 Cookie
+                    <label style="margin-bottom: 10px;">一键完成 Cookie 项目</label>
+                    <button type="button" class="btn-pill btn-pill-switch" id="lazy-mode-btn" onclick="runLazyMode()">
+                        <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> 懒人模式
                     </button>
-                    <p class="setting-hint" id="cookie-auto-pick-state" style="margin-left: 0;">
-                        每个平台都比一遍「网页端登录」「本机浏览器」「本机客户端」里的 Cookie，实测一次真实延迟后接入能登录且最快的那份；启动软件时也会自动跑一次。
-                    </p>
-                    <div id="cookie-auto-pick-list" style="margin-left: 0;"></div>
+                    <p class="setting-hint" style="margin-left: 0;">你懂的，一步到位，直接上手用</p>
+                    <p class="setting-hint" id="lazy-mode-state" style="margin-left: 0; display: none;"></p>
                 </div>
 
                 <div class="cookie-health-card">
@@ -563,7 +564,7 @@
                 </p>
                 <p class="setting-hint" id="setting-soda-local-signer-state" style="margin-left: 0;"></p>
                 <div class="cookie-item">
-                    <label for="soda-cookie-from-client">汽水 Cookie 自动同步</label>
+                    <label for="soda-cookie-from-client">汽水 Cookie 手动同步</label>
                     <button type="button" class="btn-pill btn-pill-switch" id="soda-cookie-from-client" onclick="syncSodaCookieFromClient()">
                         <i class="fa-solid fa-rotate" aria-hidden="true"></i> 从汽水客户端读取 Cookie
                     </button>
@@ -591,7 +592,10 @@
                             <button type="button" class="cookie-qr-btn" onclick="startQRLogin('{{$source}}')"><i class="fa-solid fa-qrcode"></i> 扫码</button>
                             {{ end }}
                             {{ end }}
-                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="openCookieLogin('{{$source}}')" title="在应用内打开登录窗口，登录成功后自动保存 Cookie">
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="clearCookieInput('{{$source}}')" title="清空这一栏的 Cookie">
+                                <i class="fa-solid fa-eraser" aria-hidden="true"></i> 清空
+                            </button>
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="openCookieLogin('{{$source}}')" title="在应用内打开登录窗口，登录后关掉窗口即自动保存 Cookie">
                                 <i class="fa-solid fa-window-maximize" aria-hidden="true"></i> 内置登录
                             </button>
                         </div>
@@ -605,6 +609,32 @@
                     </div>
                     {{ end }}
                     {{ end }}
+                    <div class="cookie-item unm-service-item">
+                        <label>本机源服务（酷我·酷狗·咪咕）</label>
+                        <div class="cookie-input-row">
+                            <span class="unm-service-status" data-svc-status="src">检测中…</span>
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="startLocalService('src')" title="检查并启动本机源服务（127.0.0.1:3001）">
+                                <i class="fa-solid fa-plug" aria-hidden="true"></i> 启动服务
+                            </button>
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="stopLocalService('src')" title="暂停本机源服务（127.0.0.1:3001）">
+                                <i class="fa-solid fa-power-off" aria-hidden="true"></i> 暂停服务
+                            </button>
+                        </div>
+                        <p class="setting-hint cookie-source-hint">不需要 Cookie。酷我 / 酷狗 / 咪咕共用这一个本机进程：酷我取直链、酷狗免费曲取直链、咪咕提供搜索；原生取流失败时自动改走它。</p>
+                    </div>
+                    <div class="cookie-item unm-service-item">
+                        <label>网易云·UNM 解锁（本机 Node 服务）</label>
+                        <div class="cookie-input-row">
+                            <span id="unm-service-status" class="unm-service-status" data-svc-status="unm">检测中…</span>
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="startLocalService('unm')" title="检查并启动本机 UNM 服务（127.0.0.1:3000）">
+                                <i class="fa-solid fa-plug" aria-hidden="true"></i> 启动服务
+                            </button>
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="stopLocalService('unm')" title="暂停本机 UNM 服务（127.0.0.1:3000）">
+                                <i class="fa-solid fa-power-off" aria-hidden="true"></i> 暂停服务
+                            </button>
+                        </div>
+                        <p class="setting-hint cookie-source-hint">不需要 Cookie。服务运行时，网易云会员 / 无版权曲目会自动改走它取流；程序启动时会自动拉起，这里可手动检查或重启。</p>
+                    </div>
                 </div>
 
                 <div class="cookie-item">
@@ -808,15 +838,16 @@
         <div class="usage-guide-body" id="usageGuideBody">
             <div class="usage-guide-hero">
                 <h4>欢迎使用 Soda Music Downloader</h4>
-                <p>搜索、试听、下载一站式完成。内置汽水音乐会员音质支持，Cookie 会自动从网页端、本机浏览器与客户端里挑最快的一份。</p>
+                <p>搜索、试听、下载一站式完成。内置汽水音乐会员音质支持，启动时自动运行一次懒人模式，挑出能用的快源与 Cookie。</p>
                 <div class="usage-guide-tags">
                     <span class="usage-guide-tag">多平台音源</span>
                     <span class="usage-guide-tag">会员音质</span>
-                    <span class="usage-guide-tag">自动择优 Cookie</span>
+                    <span class="usage-guide-tag">懒人模式一键接入</span>
                     <span class="usage-guide-tag">版本自动检测</span>
                 </div>
             </div>
 
+            <p class="usage-guide-note usage-guide-note-warn"><strong>登录提醒：</strong>要读取自己平台上的歌单（收藏歌单、自建歌单、我喜欢的音乐）需要先登录，「设置 → 平台 Cookie」里每个平台都能内置登录，登录后关掉窗口即可自动保存 Cookie。</p>
             <div class="usage-guide-steps">
                 <div class="usage-guide-step">
                     <div class="usage-guide-step-no">1</div>
@@ -835,8 +866,8 @@
                 <div class="usage-guide-step is-alt">
                     <div class="usage-guide-step-no">3</div>
                     <div class="usage-guide-step-main">
-                        <div class="usage-guide-step-title">平台 Cookie <span class="usage-guide-pill">自动择优</span></div>
-                        <div class="usage-guide-step-desc">打开「设置 → 平台 Cookie」，点一次「自动选用可用的最快 Cookie」：会把网页端、本机浏览器、本机客户端三处的 Cookie 各测一次延迟，接入能登录且最快的那份，之后每次启动自动维护。</div>
+                        <div class="usage-guide-step-title">平台 Cookie <span class="usage-guide-pill">需先登录</span></div>
+                        <div class="usage-guide-step-desc">要读取你在各平台自己的歌单（收藏歌单、自建歌单、「我喜欢的音乐」），必须先登录对应平台，不登录只能搜公开曲库。打开「设置 → 平台 Cookie」，点每张卡片的「内置登录」，在弹出的窗口里登录完、关掉窗口，Cookie 就会自动保存并填好；也可以手动粘贴。软件启动时会自动跑一遍懒人模式，实测各平台并接入可用的快源。</div>
                     </div>
                 </div>
                 <div class="usage-guide-step is-alt">
@@ -856,7 +887,7 @@
                     <li><span class="usage-guide-kbd">空格</span> 播放 / 暂停</li>
                     <li><span class="usage-guide-kbd">Ctrl</span> + <span class="usage-guide-kbd">←</span> / <span class="usage-guide-kbd">→</span> 切换上一首 / 下一首</li>
                     <li>「设置 → 下载与同步」：为每个平台设定默认音质与下载目录</li>
-                    <li>「设置 → 平台 Cookie」：一键自动择优，也可手动粘贴 Cookie</li>
+                    <li>「设置 → 平台 Cookie」：先登录平台（内置登录），再点「懒人模式」一键接入可用源</li>
                     <li>「设置 → 关于」：版本检测、重新打开本说明</li>
                 </ul>
             </div>

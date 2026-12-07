@@ -1,0 +1,9 @@
+{
+  "id": "lxkuwo",
+  "name": "酷我·直链（LX/Meting）",
+  "author": "Soda Music Downloader",
+  "homepage": "https://github.com/lyswhut/lx-music-source",
+  "command": ["plugin.exe"],
+  "timeout_ms": 9000,
+  "enabled": true
+}

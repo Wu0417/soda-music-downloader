@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // 内置登录窗口用的 Cookie 读取：只读 Default 配置、缓存解密密钥，
@@ -15,9 +16,18 @@ import (
 
 var profileKeyCache sync.Map // profileDir -> []byte
 
+// webviewProfileRoot 返回真正存放 Chromium 配置的目录。
+// WebView2 会在 DataPath 下再套一层 EBWebView，Cookie 库在 EBWebView\Default\Network\Cookies。
+func webviewProfileRoot(dir string) string {
+	if info, err := os.Stat(filepath.Join(dir, "EBWebView")); err == nil && info.IsDir() {
+		return filepath.Join(dir, "EBWebView")
+	}
+	return dir
+}
+
 // ProfileCookieDBPath 返回 WebView2 用户目录里 Cookie 库的位置。
 func ProfileCookieDBPath(profileDir string) string {
-	return filepath.Join(profileDir, "Default", "Network", "Cookies")
+	return filepath.Join(webviewProfileRoot(profileDir), "Default", "Network", "Cookies")
 }
 
 func cachedChromiumKey(dir string) ([]byte, error) {
@@ -37,30 +47,33 @@ func ReadCookieHeaderFromProfile(profileDir string, domains []string) (string, i
 	if strings.TrimSpace(profileDir) == "" || len(domains) == 0 {
 		return "", 0, nil
 	}
-	key, err := cachedChromiumKey(profileDir)
+	root := webviewProfileRoot(profileDir)
+	key, err := cachedChromiumKey(root)
 	if err != nil {
 		return "", 0, err
 	}
 
-	profiles := chromiumProfiles(profileDir)
-	if _, statErr := os.Stat(filepath.Join(profileDir, "Default")); statErr == nil {
+	profiles := chromiumProfiles(root)
+	if _, statErr := os.Stat(filepath.Join(root, "Default")); statErr == nil {
 		profiles = []string{"Default"}
 	}
 
 	rows := make([]rawBrowserCookie, 0, 256)
+	var lastErr error
 	for _, profile := range profiles {
-		db := chromiumCookieDB(profileDir, profile)
+		db := chromiumCookieDB(root, profile)
 		if db == "" {
 			continue
 		}
 		part, queryErr := queryBrowserCookieRowsOrCopy(db)
 		if queryErr != nil {
+			lastErr = queryErr
 			continue
 		}
 		rows = append(rows, part...)
 	}
 	if len(rows) == 0 {
-		return "", 0, nil
+		return "", 0, lastErr
 	}
 
 	seen := make(map[string]bool, len(rows))
@@ -94,9 +107,15 @@ func ReadCookieHeaderFromProfile(profileDir string, domains []string) (string, i
 }
 
 func queryBrowserCookieRowsOrCopy(dbPath string) ([]rawBrowserCookie, error) {
-	rows, err := queryBrowserCookieRows(dbPath)
-	if err == nil {
-		return rows, nil
+	// 登录窗口开着时库一直被写，偶发的读取失败隔一会儿重试即可。
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		var rows []rawBrowserCookie
+		rows, err = queryBrowserCookieRows(dbPath)
+		if err == nil {
+			return rows, nil
+		}
+		time.Sleep(time.Duration(120*(attempt+1)) * time.Millisecond)
 	}
 	// 库被 WebView2 独占时，复制一份到临时目录再读，避免重试卡住轮询。
 	temp := filepath.Join(os.TempDir(), "soda-cookies-"+filepath.Base(filepath.Dir(dbPath))+"-"+filepath.Base(dbPath))

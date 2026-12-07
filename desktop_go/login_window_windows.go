@@ -43,6 +43,13 @@ type cookieLoginWindow struct {
 	stop     chan struct{}
 	closed   bool
 	creating bool
+
+	// 当前窗口正在登录的平台（复用窗口时会换），关窗后按这一份补取 Cookie。
+	curMu         sync.Mutex
+	curSource     string
+	curDomains    []string
+	curLoginNames []string
+	curProfileDir string
 }
 
 func loginWindowProfileDir() string {
@@ -89,7 +96,7 @@ func (lw *cookieLoginWindow) create(source, platformName, loginURL string, domai
 		DataPath:  profileDir,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "登录 " + platformName + "（登录后自动保存 Cookie）",
+			Title:  "登录 " + platformName + "（登录完成请关掉此窗口，Cookie 会自动保存）",
 			Width:  1020,
 			Height: 760,
 			IconId: 2,
@@ -114,13 +121,20 @@ func (lw *cookieLoginWindow) create(source, platformName, loginURL string, domai
 	lw.creating = false
 	loginMu.Unlock()
 
+	lw.setTarget(source, profileDir, domains, loginNames)
 	lw.restartWatch(source, platformName, domains, loginNames, profileDir)
 	web.MarkCookieLoginRunning(source, true)
 	w.Navigate(loginURL)
 
-	// Run 阻塞在当前线程；用户点右上角关闭后返回，标记已关闭，下次重新创建。
+	// Run 阻塞在当前线程；用户点右上角关闭后返回。
+	// 窗口关掉后 WebView2 才释放 Cookies 库的独占锁，所以这里补最后一次读取。
 	w.Run()
-	web.MarkCookieLoginRunning(source, false)
+	lw.stopWatch()
+	curSource, curProfileDir, curDomains, curLoginNames := lw.currentTarget(source, profileDir, domains, loginNames)
+	if ok, _ := captureProfileCookies(curSource, curProfileDir, curDomains, curLoginNames); ok {
+		web.MarkCookieLoginCaptured(curSource)
+	}
+	web.MarkCookieLoginRunning(curSource, false)
 	loginMu.Lock()
 	lw.closed = true
 	if loginWin == lw {
@@ -129,13 +143,33 @@ func (lw *cookieLoginWindow) create(source, platformName, loginURL string, domai
 	loginMu.Unlock()
 }
 
-func (lw *cookieLoginWindow) reuse(source, platformName, loginURL string, domains, loginNames []string, profileDir string) {
+// setTarget / currentTarget 记录窗口当前对应的平台，供关窗后补取 Cookie。
+func (lw *cookieLoginWindow) setTarget(source, profileDir string, domains, loginNames []string) {
+	lw.curMu.Lock()
+	defer lw.curMu.Unlock()
+	lw.curSource = source
+	lw.curProfileDir = profileDir
+	lw.curDomains = domains
+	lw.curLoginNames = loginNames
+}
+
+func (lw *cookieLoginWindow) currentTarget(source, profileDir string, domains, loginNames []string) (string, string, []string, []string) {
+	lw.curMu.Lock()
+	defer lw.curMu.Unlock()
+	if lw.curSource == "" {
+		return source, profileDir, domains, loginNames
+	}
+	return lw.curSource, lw.curProfileDir, lw.curDomains, lw.curLoginNames
+}
+
+func (lw *cookieLoginWindow) reuse(source, platformName string, loginURL string, domains, loginNames []string, profileDir string) {
+	lw.setTarget(source, profileDir, domains, loginNames)
 	lw.restartWatch(source, platformName, domains, loginNames, profileDir)
 	web.MarkCookieLoginRunning(source, true)
 	if lw.w == nil {
 		return
 	}
-	title := "登录 " + platformName + "（登录后自动保存 Cookie）"
+	title := "登录 " + platformName + "（登录完成请关掉此窗口，Cookie 会自动保存）"
 	lw.w.Dispatch(func() {
 		lw.w.SetTitle(title)
 		lw.w.Navigate(loginURL)
@@ -153,7 +187,8 @@ func (lw *cookieLoginWindow) stopWatch() {
 	lw.mu.Unlock()
 }
 
-// restartWatch 只监听 Cookies 文件变化，没变化就什么都不做。
+// restartWatch 每隔几秒尝试读一次 Cookies 库；读到登录态就保存并关窗。
+// 窗口开着时库被 WebView2 独占，读不到属正常，关窗后还会再补一次。
 func (lw *cookieLoginWindow) restartWatch(source, platformName string, domains, loginNames []string, profileDir string) {
 	lw.stopWatch()
 	stop := make(chan struct{})
@@ -161,12 +196,9 @@ func (lw *cookieLoginWindow) restartWatch(source, platformName string, domains, 
 	lw.stop = stop
 	lw.mu.Unlock()
 
-	dbPath := core.ProfileCookieDBPath(profileDir)
 	go func() {
-		var lastMod time.Time
-		var lastSize int64
 		deadline := time.Now().Add(loginIdleTimeout)
-		ticker := time.NewTicker(1500 * time.Millisecond)
+		ticker := time.NewTicker(4 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
@@ -175,35 +207,46 @@ func (lw *cookieLoginWindow) restartWatch(source, platformName string, domains, 
 			case <-ticker.C:
 			}
 			if time.Now().After(deadline) {
-				lw.hide()
+				lw.close()
 				return
 			}
-			info, err := os.Stat(dbPath)
-			if err != nil {
-				// 数据库还没落盘，保持安静，不反复读库。
-				continue
+			if ok, _ := captureProfileCookies(source, profileDir, domains, loginNames); ok {
+				web.MarkCookieLoginCaptured(source)
+				lw.close()
+				return
 			}
-			if info.ModTime().Equal(lastMod) && info.Size() == lastSize {
-				continue
-			}
-			lastMod = info.ModTime()
-			lastSize = info.Size()
-
-			header, count, err := core.ReadCookieHeaderFromProfile(profileDir, domains)
-			if err != nil || count == 0 {
-				continue
-			}
-			if len(loginNames) > 0 && !core.CookieHeaderHasLogin(header, loginNames) {
-				continue
-			}
-			if err := core.SavePlatformCookie(source, header); err != nil {
-				continue
-			}
-			web.MarkCookieLoginCaptured(source)
-			lw.close()
-			return
 		}
 	}()
+}
+
+// captureProfileCookies 读完一整轮 Cookie 并写入配置；返回是否真的拿到了登录态。
+func captureProfileCookies(source, profileDir string, domains, loginNames []string) (bool, error) {
+	header, count, err := core.ReadCookieHeaderFromProfile(profileDir, domains)
+	debugLog(profileDir, "read source=%s count=%d err=%v", source, count, err)
+	if err != nil || count == 0 {
+		return false, err
+	}
+	if len(loginNames) > 0 && !core.CookieHeaderHasLogin(header, loginNames) {
+		debugLog(profileDir, "read source=%s 缺少登录态字段 %v", source, loginNames)
+		return false, nil
+	}
+	if saveErr := core.SavePlatformCookie(source, header); saveErr != nil {
+		debugLog(profileDir, "save source=%s 失败: %v", source, saveErr)
+		return false, saveErr
+	}
+	debugLog(profileDir, "saved source=%s count=%d", source, count)
+	return true, nil
+}
+
+// debugLog 把内置登录的抓取过程记到 profile 目录下的 login-debug.log，方便排查取不到 Cookie。
+func debugLog(profileDir, format string, args ...any) {
+	file, err := os.OpenFile(filepath.Join(profileDir, "login-debug.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	defer func() { _ = file.Close() }()
+	line := time.Now().Format("2006-01-02 15:04:05 ") + fmt.Sprintf(format, args...) + "\n"
+	_, _ = file.WriteString(line)
 }
 
 func (lw *cookieLoginWindow) hide() {

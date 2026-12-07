@@ -3252,6 +3252,7 @@ function initializePageContent(root = document) {
   resetAutoSwitchInvalidState();
   bindSourceSelectorButtons(root);
   initSourceSelectorCollapse(root);
+  applyStoredLazySourceOrder(root);
   bindSearchForm(root);
   bindSongSortControls(root);
   bindSongListTools(root);
@@ -4463,6 +4464,8 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   bindPageNavigationEvents();
   initializePageContent(document);
+  scheduleStartupLazyMode();
+  refreshUnmStatus();
   syncTVFocusableElements(document);
   scheduleTVInitialFocus();
   updateFloatPageNav();
@@ -10389,7 +10392,7 @@ function syncPlayerTrackControls(force) {
   const player = document.querySelector(".aplayer.aplayer-fixed");
   const hasTracks = Boolean(ap?.list?.audios?.length);
   // 播放器状态没变时直接跳过，避免每 500ms 重复扫描节点做无意义写入。
-  const signature = `${hasTracks ? 1 : 0}|${ap?.audio ? (ap.audio.paused ? "p" : "r") : "n"}|${player ? 1 : 0}`;
+  const signature = `${hasTracks ? 1 : 0}|${ap?.list?.audios?.length || 0}|${ap?.audio ? (ap.audio.paused ? "p" : "r") : "n"}|${player ? 1 : 0}`;
   if (!force && signature === lastTrackControlSignature) return;
   lastTrackControlSignature = signature;
   player?.classList.toggle("is-empty", !hasTracks);
@@ -10879,6 +10882,17 @@ window.applyPlayerPlaybackRate = applyPlayerPlaybackRate;
       const nextHidden = !menu.hidden;
       menu.hidden = nextHidden;
       button.setAttribute("aria-expanded", String(!nextHidden));
+      if (!nextHidden) {
+        // 菜单贴着播放器按钮弹出，窗口变窄时把它推回视口内，避免左右溢出
+        menu.style.transform = "";
+        const rect = menu.getBoundingClientRect();
+        const margin = 8;
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        const shift = rect.left < margin
+          ? margin - rect.left
+          : (rect.right > vw - margin ? vw - margin - rect.right : 0);
+        if (shift) menu.style.transform = `translateX(${shift}px)`;
+      }
     });
 
     menu.addEventListener("click", (event) => {
@@ -11650,6 +11664,37 @@ async function expandPlaybackQueue({local, url, totalPages}) {
     if (additions.length) ap.list.add(additions);
   };
   try {
+    if (!local) {
+      const inline = document.getElementById("search-songs-data");
+      if (inline) {
+        let songs = [];
+        try { songs = JSON.parse(inline.textContent || "[]"); } catch (error) { songs = []; }
+        if (songs.length) {
+          // 当前页卡片可能已被换源改写，用卡片数据覆盖内嵌结果的对应位置，避免同一首歌重复入列。
+          const cards = Array.from(document.querySelectorAll(".song-card"));
+          const pageState = getActivePaginationState() || {currentPage: 1, totalPages: 1};
+          const params = new URLSearchParams(location.search);
+          const declared = Number((document.querySelector(".result-count .count") || {}).textContent || 0);
+          const pageSize = parsePositiveInt(params.get("page_size"), 0)
+            || (declared && pageState.totalPages ? Math.ceil(declared / pageState.totalPages) : cards.length || songs.length);
+          const pageOffset = Math.max(0, (pageState.currentPage - 1) * pageSize);
+          const normalized = songs.map((song, index) => {
+            const card = cards[index - pageOffset];
+            const fromCard = card ? songFromCard(card) : null;
+            if (fromCard && fromCard.id) return {...fromCard, extra: fromCard.extra || ""};
+            return {...song, extra: song.extra ? (typeof song.extra === "string" ? song.extra : JSON.stringify(song.extra)) : ""};
+          });
+          append(normalized);
+          if (!controller.signal.aborted) {
+            const merged = ap.list.audios.length;
+            showToast("播放列表已补齐", declared > 0 && merged !== declared
+              ? `共 ${merged} 首，与搜索结果 ${declared} 首一致（跨平台重复已合并）。`
+              : `共 ${merged} 首，与搜索结果一致。`, "success", 3000);
+          }
+          return;
+        }
+      }
+    }
     showToast("正在补齐播放列表", "其他分页将自动加入，随机播放覆盖加载后的完整列表。", "info", 2500);
     if (local) {
       let offset = 0;
@@ -13525,6 +13570,292 @@ async function autoPickAllCookies() {
 }
 
 
+// 懒人模式：一次跑完 Cookie 择优、体检，并把可用搜索源按延迟接入搜索源设置。
+const LAZY_SOURCE_ORDER_KEY = "goMusicDl.sourceOrder.v1";
+
+function saveLazySourceOrder(order) {
+  try {
+    window.localStorage.setItem(LAZY_SOURCE_ORDER_KEY, JSON.stringify(order || []));
+  } catch (_) {}
+}
+
+function applyStoredLazySourceOrder(root = document) {
+  const scope = root && root.getElementById ? root : document;
+  const grid = scope.getElementById ? scope.getElementById("source-grid") : null;
+  if (!grid) return;
+  let order = [];
+  try {
+    order = JSON.parse(window.localStorage.getItem(LAZY_SOURCE_ORDER_KEY) || "[]");
+  } catch (_) {
+    order = [];
+  }
+  if (!Array.isArray(order) || !order.length) return;
+  const rank = new Map(order.map((source, index) => [source, index]));
+  const labels = Array.from(grid.children);
+  labels.sort((a, b) => {
+    const va = a.querySelector(".source-checkbox")?.value || "";
+    const vb = b.querySelector(".source-checkbox")?.value || "";
+    const ra = rank.has(va) ? rank.get(va) : Number.MAX_SAFE_INTEGER;
+    const rb = rank.has(vb) ? rank.get(vb) : Number.MAX_SAFE_INTEGER;
+    return ra - rb;
+  });
+  labels.forEach((label) => grid.appendChild(label));
+}
+function applyLazyModeSources(available, unavailable) {
+  const order = (Array.isArray(available) ? available : [])
+    .map((item) => (item && item.source ? String(item.source) : ""))
+    .filter(Boolean);
+  const grid = document.getElementById("source-grid");
+  const checkboxes = Array.from(document.querySelectorAll(".source-checkbox"));
+  if (grid && checkboxes.length) {
+    const rank = new Map(order.map((source, index) => [source, index]));
+    const labels = Array.from(grid.children);
+    labels.sort((a, b) => {
+      const va = a.querySelector(".source-checkbox")?.value || "";
+      const vb = b.querySelector(".source-checkbox")?.value || "";
+      const ra = rank.has(va) ? rank.get(va) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(vb) ? rank.get(vb) : Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+    labels.forEach((label) => grid.appendChild(label));
+  }
+  if (checkboxes.length) {
+    const wanted = new Set(order);
+    const confirmedEmpty = new Set(
+      (Array.isArray(unavailable) ? unavailable : [])
+        .filter((item) => item && item.source && (item.reason === "empty" || item.reason === "error"))
+        .map((item) => String(item.source))
+    );
+    checkboxes.forEach((cb) => {
+      if (cb.disabled || cb.value === "local") return;
+      if (wanted.has(cb.value)) {
+        cb.checked = true;
+      } else if (confirmedEmpty.has(cb.value)) {
+        // 只有「确实搜不出结果」才关掉，网络抖动/超时保留用户原选择。
+        cb.checked = false;
+      }
+    });
+  }
+  saveLazySourceOrder(order);
+  if (!window.SourceSelection) return order;
+  ["song", "playlist", "album"].forEach((type) => {
+    try {
+      if (checkboxes.length) {
+        window.SourceSelection.save(type, checkboxes, window.localStorage);
+      } else if (order.length) {
+        window.localStorage.setItem(window.SourceSelection.key(type), JSON.stringify(order));
+      }
+    } catch (_) {}
+  });
+  return order;
+}
+
+// 把当前真正生效的 Cookie 填回设置框，只填实测能搜的平台。
+async function fillLazyModeCookies(available) {
+  const sources = new Set((Array.isArray(available) ? available : []).map((item) => item.source));
+  if (!sources.size) return 0;
+  let cookies = null;
+  try {
+    const response = await fetch(API_ROOT + "/cookies", { headers: { Accept: "application/json" } });
+    if (response.ok) cookies = await response.json();
+  } catch (_) {
+    return 0;
+  }
+  if (!cookies || typeof cookies !== "object") return 0;
+  let filled = 0;
+  sources.forEach((source) => {
+    const value = cookies[source];
+    const input = document.getElementById("cookie-" + source);
+    if (!input || typeof value !== "string" || !value.trim()) return;
+    if (input.value === value) return;
+    input.value = value;
+    filled += 1;
+  });
+  return filled;
+}
+// 跑完把「下载与同步」里的各平台默认音质刷新成刚识别出的最高档。
+async function refreshAudioQualitySettings() {
+  try {
+    const response = await fetch(API_ROOT + "/settings", { headers: { Accept: "application/json" } });
+    if (!response.ok) return false;
+    const payload = await response.json().catch(() => null);
+    if (!payload) return false;
+    if (typeof applyWebSettings === "function") {
+      applyWebSettings(payload);
+      return true;
+    }
+    if (typeof applyAudioQualityRuntimeOptions === "function") {
+      applyAudioQualityRuntimeOptions(payload);
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+function rerunSearchAfterLazyMode() {
+  const form = document.getElementById("search-form");
+  const keyword = document.getElementById("search-keyword");
+  if (!form || !keyword || !keyword.value.trim()) return false;
+  if (typeof form.requestSubmit === "function") form.requestSubmit();
+  else form.submit();
+  return true;
+}
+
+let startupLazyModeDone = false;
+
+function scheduleStartupLazyMode() {
+  if (startupLazyModeDone) return;
+  startupLazyModeDone = true;
+  const kick = () => {
+    window.setTimeout(() => { void runLazyMode({ auto: true }); }, 500);
+  };
+  if (document.readyState === "complete") kick();
+  else window.addEventListener("load", kick, { once: true });
+}
+
+// scheduleSlowSourceRefresh 首屏先把快源交出来，几秒后再静默补上后台测通的慢源。
+let slowSourceRefreshTimer = null;
+function scheduleSlowSourceRefresh() {
+  if (slowSourceRefreshTimer) clearTimeout(slowSourceRefreshTimer);
+  slowSourceRefreshTimer = setTimeout(async () => {
+    slowSourceRefreshTimer = null;
+    try {
+      const resp = await fetch(API_ROOT + "/lazy_mode", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+      });
+      const data = await resp.json().catch(() => null);
+      if (!data || !Array.isArray(data.available)) return;
+      data.available.forEach((item) => {
+        const input = document.getElementById("cookie-" + item.source);
+        if (input) input.dataset.lazyReady = "1";
+      });
+      applyLazyModeSources(data.available, Array.isArray(data.unavailable) ? data.unavailable : []);
+      const state = document.getElementById("lazy-mode-state");
+      if (state) {
+        state.textContent = `慢速源已补测完成：现在共 ${data.available.length} 个可用源，已按速度排好。`;
+      }
+    } catch (_) {}
+  }, 6000);
+}
+async function runLazyMode(options) {
+  const auto = !!(options && options.auto);
+  const button = document.getElementById("lazy-mode-btn");
+  const state = document.getElementById("lazy-mode-state");
+  if (button && button.dataset.busy === "1") return;
+  const originalHTML = button ? button.innerHTML : "";
+  const setState = (text, isError) => {
+    if (!state) return;
+    state.style.display = text ? "block" : "none";
+    state.textContent = text || "";
+    state.style.color = isError ? "#dc2626" : "";
+  };
+  if (button) {
+    button.dataset.busy = "1";
+    button.disabled = true;
+    button.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> 正在检测...';
+  }
+  setState(auto
+    ? "启动自动检测：正在挑选最快的 Cookie，并联网实测各平台，约需几秒..."
+    : "正在挑选最快的 Cookie，并联网逐个平台实测搜索，通常十几秒...");
+  try {
+    const response = await fetch(API_ROOT + "/lazy_mode", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (handleConfigAuthResponse(response, payload)) return;
+    if (!response.ok) {
+      throw new Error(payload?.error || "懒人模式检测失败");
+    }
+    const available = Array.isArray(payload?.available) ? payload.available : [];
+    const updated = Array.isArray(payload?.updated) ? payload.updated : [];
+    available.forEach((item) => {
+      const input = document.getElementById("cookie-" + item.source);
+      if (input) input.dataset.lazyReady = "1";
+    });
+    const unavailable = Array.isArray(payload?.unavailable) ? payload.unavailable : [];
+    const applied = applyLazyModeSources(available, unavailable);
+    const names = available.map((item) => item.name || item.source);
+    if (!applied.length) {
+      setState("没有探测到可用平台：先在网页端登录，或登录本机客户端后再试。", true);
+      return;
+    }
+    const latencyText = available
+      .slice(0, 5)
+      .map((item) => `${item.name || item.source} ${item.latency_ms}ms`)
+      .join("、");
+    const moreText = available.length > 5 ? ` 等 ${available.length} 个` : "";
+    const probed = Number(payload?.probed) || applied.length + unavailable.length;
+    const filled = await fillLazyModeCookies(available);
+    const costText = payload?.elapsed_ms ? `耗时 ${(payload.elapsed_ms / 1000).toFixed(1)} 秒` : "";
+    let text = `已联网实测 ${probed} 个平台${costText ? `（${costText}）` : ""}，接入 ${applied.length} 个可用源：${latencyText}${moreText}；搜索源已按速度排好并勾选。`;
+    if (filled > 0) text += ` ${filled} 个平台的 Cookie 已自动填入。`;
+    const syncedQuality = Array.isArray(payload?.quality_sync) ? payload.quality_sync.length : 0;
+    const qualityTotal = Number(payload?.quality_total) || 0;
+    const samples = available
+      .filter((item) => item.quality_label)
+      .slice(0, 3)
+      .map((item) => `${item.name || item.source} ${item.quality_label}`)
+      .join("、");
+    if (syncedQuality > 0) {
+      text += ` ${syncedQuality} 个平台的最高音质已同步到「下载与同步」${samples ? `（${samples}）` : ""}。`;
+    } else if (qualityTotal > 0) {
+      text += ` ${qualityTotal} 个平台的音质已是最高可用档位${samples ? `（${samples}）` : ""}，可在「下载与同步」查看。`;
+    }
+    if (syncedQuality > 0 || qualityTotal > 0) await refreshAudioQualitySettings();
+    const emptySources = unavailable.filter((item) => item && (item.reason === "empty" || item.reason === "error"));
+    const shakySources = unavailable.filter((item) => item && item.reason !== "empty" && item.reason !== "error");
+    if (emptySources.length) {
+      text += ` 另有 ${emptySources.length} 个平台确实搜不出结果，已自动关闭。`;
+    }
+    if (shakySources.length) {
+      text += ` ${shakySources.length} 个平台这次没测通（网络抖动），先保留原选择，稍后再点一次即可。`;
+    }
+    if (updated.length) text += ` 其中 ${updated.length} 个换成了更快的 Cookie。`;
+    const localServices = Array.isArray(payload?.local_services) ? payload.local_services : [];
+    const readyServices = localServices.filter((svc) => svc && svc.running);
+    if (readyServices.length) {
+      text += ` 本机服务已自动拉起：${readyServices.map((svc) => svc.name).join("、")}。`;
+    } else if (payload?.netease_unlock?.available) {
+      text += " 本机网易云解锁服务已就绪：会员和无版权曲目会自动改走它取流。";
+    }
+    if (localServices.length) {
+      localServices.forEach((svc) => {
+        const addr = svc.addr || "127.0.0.1";
+        paintLocalServiceStatus(
+          svc.key,
+          svc.running ? `● 运行中 · ${addr}` : "○ 未运行",
+          Boolean(svc.running),
+        );
+      });
+    } else {
+      refreshLocalServiceStatuses();
+    }
+    if (localServices.some((svc) => svc && !svc.running)) {
+      setTimeout(() => {
+        try { refreshLocalServiceStatuses(); } catch (_) {}
+      }, 2500);
+    }
+    setState(text);
+    if (Number(payload?.slow_pending) > 0) scheduleSlowSourceRefresh();
+    showToast("懒人模式", `已启用 ${names.length} 个可用源，可以直接搜索了。`, "success");
+    if (refreshCookieHealth) {
+      try { refreshCookieHealth(true); } catch (_) {}
+    }
+    if (!rerunSearchAfterLazyMode()) {
+      setState(text + " 在搜索页发起搜索即用新源。");
+    }
+  } catch (error) {
+    setState(error?.message || "懒人模式检测失败", true);
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalHTML;
+      button.dataset.busy = "0";
+    }
+  }
+}
 function formatUpdateCheckedAt(value) {
   if (!value) return "";
   const date = new Date(value);
@@ -14289,12 +14620,153 @@ async function openCookieLogin(source) {
     }
     showToast(
       "已打开登录窗口",
-      "在弹出的窗口里完成登录，成功后窗口会自动关闭并把 Cookie 填好",
+      "在弹出的窗口里完成登录，然后关掉窗口，Cookie 会自动填好",
       "success",
     );
     pollCookieLogin(source);
   } catch (error) {
     showToast("无法打开内置登录窗口", error.message || String(error), "error");
+  }
+}
+
+// 本机服务（UNM 解锁 / 多平台源服务）的状态与启停。
+const LOCAL_SERVICE_LABELS = {
+  unm: "网易云 UNM 解锁服务",
+  src: "本机源服务",
+};
+
+function localServiceLabel(key) {
+  return LOCAL_SERVICE_LABELS[key] || "本机服务";
+}
+
+function paintLocalServiceStatus(key, text, online) {
+  document.querySelectorAll('[data-svc-status="' + key + '"]').forEach((el) => {
+    el.textContent = text;
+    el.classList.toggle("is-online", Boolean(online));
+    el.classList.toggle("is-offline", !online);
+  });
+}
+
+// refreshLocalServiceStatuses 拉取所有本机服务状态并刷新面板文案。
+async function refreshLocalServiceStatuses() {
+  try {
+    const response = await fetch(`${API_ROOT}/svc_status`, {
+      headers: { Accept: "application/json" },
+    });
+    const data = await response.json().catch(() => null);
+    const services = (data && data.services) || [];
+    services.forEach((svc) => {
+      const addr = svc.addr || "127.0.0.1";
+      paintLocalServiceStatus(
+        svc.key,
+        svc.running ? `● 运行中 · ${addr}` : "○ 未运行",
+        Boolean(svc.running),
+      );
+    });
+    return services;
+  } catch (_) {
+    document.querySelectorAll(".unm-service-status").forEach((el) => {
+      el.textContent = "○ 状态未知";
+      el.classList.remove("is-online");
+      el.classList.add("is-offline");
+    });
+    return [];
+  }
+}
+
+// startLocalService 拉起指定本机服务。
+async function startLocalService(key) {
+  const name = localServiceLabel(key);
+  paintLocalServiceStatus(key, "启动中…", false);
+  try {
+    const response = await fetch(
+      `${API_ROOT}/svc_start?key=${encodeURIComponent(key)}`,
+      { method: "POST", headers: { Accept: "application/json" } },
+    );
+    const data = await response.json().catch(() => null);
+    const running = Boolean(
+      data && (data.available || (data.service && data.service.running)),
+    );
+    await refreshLocalServiceStatuses();
+    if (running) {
+      showToast(name, "已就绪，相关平台会自动改走它取流", "success");
+    } else {
+      showToast(name, "没能启动，确认已安装 Node 且目录文件齐全", "error");
+    }
+    return running;
+  } catch (error) {
+    paintLocalServiceStatus(key, "○ 启动失败", false);
+    showToast(name, error.message || String(error), "error");
+    return false;
+  }
+}
+
+// stopLocalService 暂停指定本机服务。
+async function stopLocalService(key) {
+  const name = localServiceLabel(key);
+  paintLocalServiceStatus(key, "暂停中…", false);
+  try {
+    const response = await fetch(
+      `${API_ROOT}/svc_stop?key=${encodeURIComponent(key)}`,
+      { method: "POST", headers: { Accept: "application/json" } },
+    );
+    const data = await response.json().catch(() => null);
+    const stopped = Boolean(data && (data.stopped || (data.service && !data.service.running)));
+    await refreshLocalServiceStatuses();
+    if (stopped) {
+      showToast(name, "已暂停，相关平台恢复走官方接口", "info", 2500);
+    } else {
+      showToast(name, "没找到在跑的进程，可能已经停了", "info", 2500);
+    }
+    return stopped;
+  } catch (error) {
+    paintLocalServiceStatus(key, "○ 暂停失败", false);
+    showToast(name, error.message || String(error), "error");
+    return false;
+  }
+}
+
+function refreshUnmStatus() {
+  return refreshLocalServiceStatuses();
+}
+
+function startUnmService() {
+  return startLocalService("unm");
+}
+// clearCookieInput 清空某个平台的 Cookie 输入框，并把清空结果同步到配置。
+async function clearCookieInput(source) {
+  const input = document.getElementById("cookie-" + source);
+  if (!input) return;
+  if (!String(input.value || "").trim()) {
+    input.value = "";
+    input.dataset.savedCookie = "";
+    showToast("已经是空的", "这一栏没有可清空的 Cookie", "info", 2000);
+    return;
+  }
+  input.value = "";
+  setSettingsAutosaveStatus("正在保存…", "saving");
+  try {
+    const payload = {};
+    payload[source] = "";
+    const response = await fetch(`${API_ROOT}/cookies`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (handleConfigAuthResponse(response)) return;
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new Error((data && data.error) || "清空失败，请稍后重试");
+    }
+    input.dataset.savedCookie = "";
+    settingsAutoSaveSignature = settingsFormSignature();
+    setSettingsAutosaveStatus("已保存", "saved");
+    if (typeof refreshCookieHealth === "function") refreshCookieHealth();
+    showToast("已清空", "该平台的 Cookie 已删除", "success", 2500);
+  } catch (error) {
+    input.value = input.dataset.savedCookie || "";
+    setSettingsAutosaveStatus("清空失败", "error");
+    showToast("清空失败", error.message || String(error), "error");
   }
 }
 

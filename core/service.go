@@ -194,6 +194,11 @@ func GetSearchFunc(source string) SearchFunc {
 	case "spotify":
 		return spotify.New(c).Search
 	default:
+		if plugin, ok := findPlugin(source); ok {
+			return func(keyword string) ([]model.Song, error) {
+				return pluginSearch(plugin, keyword)
+			}
+		}
 		return nil
 	}
 }
@@ -534,6 +539,38 @@ func GetDownloadFunc(source string) func(*model.Song) (string, error) {
 // the configured default quality. If that tier is unavailable for the song,
 // playback falls back through lower tiers in the source's declared order.
 func GetDownloadFuncWithQuality(source, requestedQuality string) func(*model.Song) (string, error) {
+	resolver := baseDownloadFunc(source, requestedQuality)
+	if resolver == nil {
+		return resolver
+	}
+	key := strings.ToLower(strings.TrimSpace(source))
+	// 网易云官方取不到流时（会员 / 无版权曲目）走本机 UNM；
+	// 酷我 / 酷狗官方取不到时走本机源服务兜底直链。
+	if key != "netease" && key != "kuwo" && key != "kugou" {
+		return resolver
+	}
+	return func(song *model.Song) (string, error) {
+		value, err := resolver(song)
+		if err == nil && strings.TrimSpace(value) != "" {
+			return value, nil
+		}
+		if song == nil {
+			return value, err
+		}
+		if key == "netease" {
+			if direct, unmErr := UnmResolveURL(song.ID, 320000); unmErr == nil && strings.TrimSpace(direct) != "" {
+				return direct, nil
+			}
+			return value, err
+		}
+		if direct, srcErr := NodeSrcResolveURL(key, song.ID, nil); srcErr == nil && strings.TrimSpace(direct) != "" {
+			return direct, nil
+		}
+		return value, err
+	}
+}
+
+func baseDownloadFunc(source, requestedQuality string) func(*model.Song) (string, error) {
 	c := CM.Get(source)
 	if provider, ok := audioQualityProviderForSource(source, c); ok {
 		return func(song *model.Song) (string, error) {
@@ -550,6 +587,11 @@ func GetDownloadFuncWithQuality(source, requestedQuality string) func(*model.Son
 	case "joox":
 		return joox.New(c).GetDownloadURL
 	default:
+		if plugin, ok := findPlugin(source); ok {
+			return func(song *model.Song) (string, error) {
+				return pluginDownloadURL(plugin, song)
+			}
+		}
 		return nil
 	}
 }
@@ -1176,7 +1218,10 @@ func OpenBrowser(url string) {
 func GetAllSourceNames() []string {
 	// UI surfaces share this order: catalog/download coverage first, then
 	// quality-capable and niche sources, with local files last.
-	return []string{"netease", "qq", "kugou", "kuwo", "migu", "soda", "apple", "spotify", "qianqian", "joox", "bilibili", "fivesing", "jamendo", "local"}
+	names := []string{"netease", "qq", "kugou", "kuwo", "migu", "soda", "apple", "spotify", "qianqian", "joox", "bilibili", "fivesing", "jamendo"}
+	// 插件源排在本地音乐之前，装了插件就自动多几路。
+	names = append(names, PluginSourceNames()...)
+	return append(names, "local")
 }
 
 func GetPlaylistSourceNames() []string {
@@ -1226,6 +1271,9 @@ func GetSourceDescription(source string) string {
 	}
 	if desc, exists := descriptions[source]; exists {
 		return desc
+	}
+	if desc := PluginSourceDescription(source); desc != "" {
+		return desc + "（插件）"
 	}
 	return "未知音乐源"
 }
