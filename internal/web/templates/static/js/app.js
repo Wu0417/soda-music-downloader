@@ -7139,21 +7139,46 @@ function escapeHtml(str) {
 }
 
 // Native desktop selection returns an absolute path usable by the local server.
+let pickDownloadFolderMissingAt = 0;
+
 async function pickDownloadFolder() {
   const input = document.getElementById("setting-download-dir");
   if (!input) return;
-  try {
-    if (typeof window.musicDlPickDownloadFolder !== "function") {
-      input.focus();
-      showToast("自定义下载目录", "当前浏览器无法获取服务器上的完整目录，请粘贴或输入目录路径。", "info");
-      return;
-    }
-    const path = await window.musicDlPickDownloadFolder();
+  const applyPath = (path) => {
     if (!path) return;
     input.value = path;
     syncDownloadDirPresetFromInput();
     input.dispatchEvent(new Event("input", {bubbles:true}));
     input.focus();
+  };
+  try {
+    if (typeof window.musicDlPickDownloadFolder === "function") {
+      applyPath(await window.musicDlPickDownloadFolder());
+      return;
+    }
+    // 桌面外壳没桥接时，让本机服务端弹系统目录选择框，浏览器访问也能用。
+    const response = await fetch(`${API_ROOT}/pick_download_dir`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      body: "{}",
+    });
+    if (response.ok) {
+      const data = await response.json().catch(() => ({}));
+      if (data && (data.status === "cancelled" || data.status === "busy")) return;
+      if (data && data.path) {
+        applyPath(data.path);
+        return;
+      }
+    }
+    const now = Date.now();
+    if (now - pickDownloadFolderMissingAt > 1500) {
+      pickDownloadFolderMissingAt = now;
+      input.focus();
+      showToast("自定义下载目录", "当前环境无法打开系统目录选择框，请直接粘贴目录路径，例如 D:\\Music。", "info");
+    }
   } catch (err) {
     showToast("选择目录失败", String(err.message || err), "error");
   }

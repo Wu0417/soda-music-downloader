@@ -800,6 +800,7 @@ func StartWithOptions(port string, opts StartOptions) {
 		c.JSON(200, payload)
 	})
 	configAPI.POST("/open_download_dir", openDownloadDirectoryHandler)
+	configAPI.POST("/pick_download_dir", pickDownloadDirectoryHandler)
 
 	RegisterMusicRoutes(api, configAPI)
 	RegisterQRLoginRoutes(configAPI)
