@@ -240,28 +240,6 @@ func audioQualityCacheKey(source, cookie string) string {
 
 // GetAllAudioQualityOptions probes supported sources in parallel and returns
 // the source-specific options and non-fatal warnings.
-func GetAllAudioQualityOptions() (map[string][]model.AudioQualityOption, map[string]string) {
-	optionsBySource := make(map[string][]model.AudioQualityOption, len(audioQualitySourceNames))
-	warnings := make(map[string]string)
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	for _, source := range audioQualitySourceNames {
-		source := source
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			options, err := GetAudioQualityOptions(source)
-			mu.Lock()
-			defer mu.Unlock()
-			optionsBySource[source] = options
-			if err != nil {
-				warnings[source] = err.Error()
-			}
-		}()
-	}
-	wg.Wait()
-	return optionsBySource, warnings
-}
 
 // ResolveAvailableSongAudioQuality returns the requested tier when it is
 // usable, otherwise the best advertised fallback tier for that source.

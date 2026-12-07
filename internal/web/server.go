@@ -623,7 +623,14 @@ func StartWithOptions(port string, opts StartOptions) {
 	// points it at a large shared-storage directory.
 
 	gin.SetMode(gin.ReleaseMode)
-	r := gin.Default()
+	var r *gin.Engine
+	if opts.DesktopMode {
+		// 桌面版：只记录失败与慢请求，正常请求不写日志，减少磁盘与终端噪声。
+		r = gin.New()
+		r.Use(recoveryLogger(), desktopRequestLogger())
+	} else {
+		r = gin.Default()
+	}
 	r.Use(corsMiddleware(), gzipMiddleware())
 	if opts.DesktopMode {
 		r.Use(desktopLANGuardMiddleware())
@@ -670,13 +677,14 @@ func StartWithOptions(port string, opts StartOptions) {
 	})
 
 	// Static assets embedded at build time.
-	api.GET("/icon.png", func(c *gin.Context) { c.FileFromFS("templates/static/images/icon.png", http.FS(templateFS)) })
-	api.GET("/style.css", func(c *gin.Context) { c.FileFromFS("templates/static/css/style.css", http.FS(templateFS)) })
-	api.GET("/ios.css", func(c *gin.Context) { c.FileFromFS("templates/static/css/ios.css", http.FS(templateFS)) })
-	api.GET("/videogen.css", func(c *gin.Context) { c.FileFromFS("templates/static/css/videogen.css", http.FS(templateFS)) })
-	api.GET("/videogen.js", func(c *gin.Context) { c.FileFromFS("templates/static/js/videogen.js", http.FS(templateFS)) })
-	api.GET("/app.js", func(c *gin.Context) { c.FileFromFS("templates/static/js/app.js", http.FS(templateFS)) })
-	api.GET("/source-selection.js", func(c *gin.Context) { c.FileFromFS("templates/static/js/source-selection.js", http.FS(templateFS)) })
+	// 静态资源走预压缩 + ETag：刷新页面只回 304，不再重复压缩几百 KB。
+	api.GET("/icon.png", serveCachedStatic("templates/static/images/icon.png", "image/png", staticAssetCacheControl))
+	api.GET("/style.css", serveCachedStatic("templates/static/css/style.css", "text/css; charset=utf-8", staticAssetCacheControl))
+	api.GET("/ios.css", serveCachedStatic("templates/static/css/ios.css", "text/css; charset=utf-8", staticAssetCacheControl))
+	api.GET("/videogen.css", serveCachedStatic("templates/static/css/videogen.css", "text/css; charset=utf-8", staticAssetCacheControl))
+	api.GET("/videogen.js", serveCachedStatic("templates/static/js/videogen.js", "text/javascript; charset=utf-8", staticAssetCacheControl))
+	api.GET("/app.js", serveCachedStatic("templates/static/js/app.js", "text/javascript; charset=utf-8", staticAssetCacheControl))
+	api.GET("/source-selection.js", serveCachedStatic("templates/static/js/source-selection.js", "text/javascript; charset=utf-8", staticAssetCacheControl))
 	vendorAssets, err := embeddedVendorFS()
 	if err != nil {
 		panic(fmt.Sprintf("load embedded vendor assets: %v", err))
@@ -739,12 +747,12 @@ func StartWithOptions(port string, opts StartOptions) {
 			return
 		}
 		payload := gin.H{
-			"status":  "ok",
-			"updated": changed,
-			"source":  result.Source,
-			"label":   result.Label,
-			"count":   result.Count,
-			"cookie":  result.Cookie,
+			"status":     "ok",
+			"updated":    changed,
+			"source":     result.Source,
+			"label":      result.Label,
+			"count":      result.Count,
+			"cookie":     result.Cookie,
 			"latency_ms": result.Latency.Milliseconds(),
 		}
 		if !result.ExpiresAt.IsZero() {
@@ -811,6 +819,8 @@ func StartWithOptions(port string, opts StartOptions) {
 	// 后台每隔 6 小时查一次仓库最新发布，结果缓存给前端秒读。
 	registerReleaseWatchRoutes(api)
 	StartReleaseWatcher()
+	// 启动后预热音质探测，避免首次打开系统设置时同步等待网络。
+	go core.GetAllAudioQualityOptions()
 	// Cookie 体检、启动自检与诊断包导出。
 	RegisterMaintenanceRoutes(configAPI)
 

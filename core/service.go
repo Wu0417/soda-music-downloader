@@ -115,6 +115,8 @@ func (m *CookieManager) Get(source string) string {
 func (m *CookieManager) SetAll(c map[string]string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Cookie 变化后音质探测结果失效：清掉快照与单源缓存，下次读取重新探测。
+	ClearAudioQualityCaches()
 	for k, v := range c {
 		if v == "" {
 			delete(m.cookies, k)
@@ -961,6 +963,7 @@ func ValidatePlayable(song *model.Song) bool {
 	_, _ = io.ReadFull(resp.Body, probe)
 	return true
 }
+
 // ==========================================
 // 算法与通用工具
 // ==========================================

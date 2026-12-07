@@ -1169,6 +1169,12 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 			return
 		}
 
+		// 换源成功后顺手预取直链：用户点播放时就不用再等一次源方接口。
+		if selected != nil {
+			prefetched := *selected
+			go func() { _, _ = core.ResolveDownloadURL(&prefetched) }()
+		}
+
 		c.JSON(200, gin.H{
 			"id":       selected.ID,
 			"name":     selected.Name,
@@ -1579,7 +1585,13 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 
 		fn := core.GetLyricFunc(song.Source)
 		if fn != nil {
-			lrc, _ := fn(song)
+			// 同一首歌的逐字版与整行版共用一次上游请求，重复播放直接命中内存缓存。
+			key := lyricCacheKey(song.Source, song.ID, song.Name, song.Artist)
+			lrc, cached := getCachedLyric(key)
+			if !cached {
+				lrc, _ = fn(song)
+				putCachedLyric(key, lrc)
+			}
 			if lrc != "" {
 				lrc = formatLyricForMode(lrc, c.DefaultQuery("format", "auto"))
 				c.Header("X-Lyric-Format", classifyLyricFormat(lrc))
@@ -1857,11 +1869,11 @@ const (
 	switchSourceSearchTimeout        = 2500 * time.Millisecond
 	switchHighConfidenceScore        = 0.98
 	switchPreferScore                = 0.72
-	switchAcceptableScore             = 0.55
+	switchAcceptableScore            = 0.55
 	switchParallelValidationLimit    = 12
 	switchParallelValidationParallel = 6
 
-// switchTotalBudget 是单次换源的总时限：到点就用手上已经验证过的候选。
+	// switchTotalBudget 是单次换源的总时限：到点就用手上已经验证过的候选。
 	switchTotalBudget = 4 * time.Second
 )
 

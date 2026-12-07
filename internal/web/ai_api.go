@@ -44,15 +44,15 @@ var aiPlaybackExtraKeys = map[string]struct{}{
 }
 
 type aiSong struct {
-	ID       string            `json:"id"`
-	Source   string            `json:"source"`
-	Name     string            `json:"name"`
-	Artist   string            `json:"artist"`
-	Album    string            `json:"album,omitempty"`
-	Duration int               `json:"duration,omitempty"`
-	IsVIP    bool              `json:"is_vip,omitempty"`
-	Rank     string            `json:"rank,omitempty"`
-	Extra    map[string]string `json:"extra,omitempty"`
+	ID       string     `json:"id"`
+	Source   string     `json:"source"`
+	Name     string     `json:"name"`
+	Artist   string     `json:"artist"`
+	Album    string     `json:"album,omitempty"`
+	Duration aiSeconds  `json:"duration,omitempty"`
+	IsVIP    bool       `json:"is_vip,omitempty"`
+	Rank     string     `json:"rank,omitempty"`
+	Extra    aiExtraMap `json:"extra,omitempty"`
 }
 
 type aiSourceError struct {
@@ -712,7 +712,7 @@ func compactAISongs(songs []model.Song) []aiSong {
 			Name:     song.Name,
 			Artist:   song.Artist,
 			Album:    song.Album,
-			Duration: song.Duration,
+			Duration: aiSeconds(song.Duration),
 			IsVIP:    song.IsVIP,
 			Rank:     strings.TrimSpace(song.Extra["rank"]),
 			Extra:    aiPlaybackExtra(song.Extra),

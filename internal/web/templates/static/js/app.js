@@ -4664,7 +4664,7 @@ function renderLocalMusicPageCardBase(track, options = {}) {
                 </button>`
     : "";
   const coverHTML = cover
-    ? `<img src="${escapeHTML(cover)}" alt="${escapeHTML(song.name)}" loading="lazy" onerror="this.src='https://via.placeholder.com/150?text=Music'">`
+    ? `<img src="${escapeHTML(cover)}" alt="${escapeHTML(song.name)}" loading="lazy" decoding="async" onerror="this.src='https://via.placeholder.com/150?text=Music'">`
     : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#ccc;font-size:24px;">♪</div><img src="https://via.placeholder.com/150?text=Music" style="display:none;">`;
 
   const lyricButton =
@@ -7050,7 +7050,7 @@ function renderPlaybackHistory(page = activePlaybackHistoryPage) {
   listEl.innerHTML = currentEntries
     .map((entry, index) => {
       const cover = entry.cover
-        ? `<img src="${escapeHTML(entry.cover)}" alt="">`
+        ? `<img src="${escapeHTML(entry.cover)}" alt="" loading="lazy" decoding="async">`
         : '<i class="fa-solid fa-music"></i>';
       const artist = escapeHTML(entry.artist || "未知歌手");
       return `<div class="playback-history-item">
@@ -8389,6 +8389,8 @@ const KaraokeLyrics = (() => {
   let currentKey = "";
   let groups = [];
   let activeIndex = -1;
+  // 当前句子的字节点缓存，逐帧只改这几个节点。
+  let activeWords = [];
   let visible = false;
   let animationFrame = 0;
 
@@ -8709,18 +8711,33 @@ const KaraokeLyrics = (() => {
         Math.max(0, (body.clientHeight - active.clientHeight) / 2);
       body.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
       activeIndex = nextIndex;
-    }
-    body.querySelectorAll(".karaoke-word").forEach((word) => {
-      const start = Number(word.dataset.start || 0);
-      const end = Number(word.dataset.end || start + fallbackLineDuration);
-      const progress = getProgress(ms, start, end);
-      // 核心修复：100% 进度时直接加上安全距离，防止强迫症切缝
-      word.style.setProperty(
-        "--karaoke-progress",
-        progress === 1 ? "calc(100% + 8px)" : `${(progress * 100).toFixed(3)}%`,
+      // 只缓存当前这一句的字节点，逐帧时不必再扫描整页歌词。
+      activeWords = Array.from(active.querySelectorAll(".karaoke-word")).map(
+        (word) => ({
+          el: word,
+          start: Number(word.dataset.start || 0),
+          end: Number(word.dataset.end || 0) || 0,
+          lastValue: "",
+          lastActive: null,
+        }),
       );
-      word.classList.toggle("is-active", progress > 0 && progress < 1);
-    });
+    }
+    for (const word of activeWords) {
+      const end = word.end || word.start + fallbackLineDuration;
+      const progress = getProgress(ms, word.start, end);
+      // 核心修复：100% 进度时直接加上安全距离，防止强迫症切缝
+      const value =
+        progress === 1 ? "calc(100% + 8px)" : `${(progress * 100).toFixed(3)}%`;
+      if (value !== word.lastValue) {
+        word.lastValue = value;
+        word.el.style.setProperty("--karaoke-progress", value);
+      }
+      const isActive = progress > 0 && progress < 1;
+      if (isActive !== word.lastActive) {
+        word.lastActive = isActive;
+        word.el.classList.toggle("is-active", isActive);
+      }
+    }
   }
 
   function handlePlayStateChange(isPlaying) {
@@ -9597,9 +9614,15 @@ function ensureAplayerVolumeTooltip(player) {
   barWrap.addEventListener("lostpointercapture", finishVolumeDrag);
 }
 
-function syncPlayerTrackControls() {
+let lastTrackControlSignature = "";
+
+function syncPlayerTrackControls(force) {
   const player = document.querySelector(".aplayer.aplayer-fixed");
   const hasTracks = Boolean(ap?.list?.audios?.length);
+  // 播放器状态没变时直接跳过，避免每 500ms 重复扫描节点做无意义写入。
+  const signature = `${hasTracks ? 1 : 0}|${ap?.audio ? (ap.audio.paused ? "p" : "r") : "n"}|${player ? 1 : 0}`;
+  if (!force && signature === lastTrackControlSignature) return;
+  lastTrackControlSignature = signature;
   player?.classList.toggle("is-empty", !hasTracks);
   if (!player) return;
   ensureAplayerVolumeTooltip(player);
@@ -9733,8 +9756,26 @@ function aiPlayerStatePayload() {
   };
 }
 
-async function publishAIPlayerState() {
+let aiPlayerLastPublishedKey = "";
+let aiPlayerLastPublishedAt = 0;
+
+async function publishAIPlayerState(force) {
   if (aiPlayerStatePublishing) return;
+  const payload = aiPlayerStatePayload();
+  // 暂停或空转时状态没变化就不再发请求，只保留 15 秒心跳；
+  // 播放中因为进度会变，仍按 2 秒上报，AI 控制拿到的位置才是实时的。
+  const key = JSON.stringify({
+    ...payload,
+    position: payload.playing ? 0 : payload.position,
+    duration: payload.playing ? 0 : payload.duration,
+  });
+  const changed = key !== aiPlayerLastPublishedKey;
+  const heartbeatMs = payload.playing ? 4000 : 15000;
+  if (!force && !changed && Date.now() - aiPlayerLastPublishedAt < heartbeatMs) {
+    return;
+  }
+  aiPlayerLastPublishedKey = key;
+  aiPlayerLastPublishedAt = Date.now();
   aiPlayerStatePublishing = true;
   try {
     await fetch(`${AI_PLAYER_PATH}/state`, {
@@ -9743,7 +9784,7 @@ async function publishAIPlayerState() {
         "Content-Type": "application/json",
         "X-Requested-With": "XMLHttpRequest",
       },
-      body: JSON.stringify(aiPlayerStatePayload()),
+      body: JSON.stringify(payload),
       cache: "no-store",
     });
   } catch (_) {
@@ -9918,11 +9959,11 @@ if (ap?.audio) {
   });
 }
 
-setInterval(publishAIPlayerState, 2000);
+setInterval(publishAIPlayerState, 4000);
 connectAIPlayerEvents();
 publishAIPlayerState();
 
-setInterval(syncPlayerTrackControls, 500);
+setInterval(syncPlayerTrackControls, 1000);
 setInterval(syncTaskbarPlaybackState, 500);
 syncPlayerTrackControls();
 syncTaskbarPlaybackState();
@@ -12243,7 +12284,7 @@ function refreshAddToCollectionList() {
 
         item.innerHTML = `
                     <div class="col-clickable-area" style="display:flex; align-items:center; flex:1; overflow:hidden; cursor:pointer;" title="收藏到此歌单">
-                        <img src="${cvr}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;margin-right:12px;">
+                        <img src="${cvr}" loading="lazy" decoding="async" style="width:40px;height:40px;border-radius:6px;object-fit:cover;margin-right:12px;">
                         <div class="collection-name" style="margin:0; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${col.name}</div>
                     </div>
                     <div style="display:flex; gap:6px; margin-left: 10px;">

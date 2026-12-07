@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -596,7 +598,7 @@ func aiPlayerPlayHandler(hub *aiPlayerHub, providers aiSearchProviders) gin.Hand
 				Name:     firstNonEmpty(request.Name, request.Query),
 				Artist:   strings.TrimSpace(request.Artist),
 				Album:    strings.TrimSpace(request.Album),
-				Duration: request.Duration,
+				Duration: aiSeconds(request.Duration),
 				Extra:    aiPlaybackExtra(request.Extra),
 			}
 		default:
@@ -749,6 +751,70 @@ func writeAIPlayerDispatchError(c *gin.Context, hub *aiPlayerHub, err error) {
 	}
 }
 
+// aiSeconds 把前端带来的浮点秒数（如 172.108821）收敛成整数秒，
+// 避免时长精度差异让整份请求被判成非法 JSON。
+type aiSeconds int
+
+func (s *aiSeconds) UnmarshalJSON(data []byte) error {
+	text := strings.TrimSpace(string(data))
+	if text == "" || text == "null" {
+		*s = 0
+		return nil
+	}
+	var number float64
+	if err := json.Unmarshal(data, &number); err == nil {
+		*s = aiSeconds(int(number + 0.5))
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(data, &str); err != nil {
+		return err
+	}
+	if asFloat, err := strconv.ParseFloat(strings.TrimSpace(str), 64); err == nil {
+		*s = aiSeconds(int(asFloat + 0.5))
+	}
+	return nil
+}
+
+// aiExtraMap 容忍前端带来的数字/布尔/null，统一转成字符串。
+// 否则一个 extra 字段的类型差异就会让整份播放状态被 400 拒掉。
+type aiExtraMap map[string]string
+
+func (m *aiExtraMap) UnmarshalJSON(data []byte) error {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "" || trimmed == "null" {
+		*m = nil
+		return nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	out := make(aiExtraMap, len(raw))
+	for key, value := range raw {
+		text := strings.TrimSpace(string(value))
+		if text == "" || text == "null" {
+			continue
+		}
+		var asString string
+		if err := json.Unmarshal(value, &asString); err == nil {
+			out[key] = asString
+			continue
+		}
+		var number json.Number
+		if err := json.Unmarshal(value, &number); err == nil {
+			out[key] = number.String()
+			continue
+		}
+		var flag bool
+		if err := json.Unmarshal(value, &flag); err == nil {
+			out[key] = strconv.FormatBool(flag)
+		}
+	}
+	*m = out
+	return nil
+}
+
 type aiPlayerStateRequest struct {
 	ClientID      string  `json:"client_id"`
 	Ready         bool    `json:"ready"`
@@ -777,21 +843,25 @@ func aiPlayerStateHandler(hub *aiPlayerHub) gin.HandlerFunc {
 		}
 		if request.Position < 0 || request.Duration < 0 || request.Volume < 0 || request.Volume > 1 ||
 			request.QueueLength < 0 || request.QueueIndex < -1 || request.PlaybackRate < 0 {
+			log.Printf("[ai-player] rejected state: pos=%v dur=%v vol=%v qlen=%v qidx=%v rate=%v",
+				request.Position, request.Duration, request.Volume, request.QueueLength, request.QueueIndex, request.PlaybackRate)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_player_state"})
 			return
 		}
 		normalizedClientID, err := normalizeAIPlayerClientID(request.ClientID, true)
 		if err != nil {
+			log.Printf("[ai-player] rejected client id %q: %v", request.ClientID, err)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_client_id", "message": err.Error()})
 			return
 		}
 		request.ClientID = normalizedClientID
 		if len(request.PlaybackError) > 500 {
+			log.Printf("[ai-player] rejected long playback error (%d chars): %.80s", len(request.PlaybackError), request.PlaybackError)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_player_state"})
 			return
 		}
 		if request.Current != nil {
-			request.Current.Extra = aiPlaybackExtra(request.Current.Extra)
+			request.Current.Extra = aiPlaybackExtra(map[string]string(request.Current.Extra))
 		}
 
 		hub.updateState(aiPlayerState{
@@ -830,6 +900,7 @@ func allowAIPlayerWrite(c *gin.Context, hub *aiPlayerHub) bool {
 func bindAIPlayerJSON(c *gin.Context, target any) bool {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, aiPlayerRequestLimit)
 	if err := c.ShouldBindJSON(target); err != nil {
+		log.Printf("[ai-player] invalid json: %v", err)
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid_json", "message": err.Error()})
 		return false
 	}

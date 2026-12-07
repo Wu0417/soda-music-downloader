@@ -183,11 +183,11 @@ func InitDB() {
 		panic("Failed to create SQLite directory: " + err.Error())
 	}
 
-	var err error
-	db, err = gorm.Open(sqlite.Open(core.SQLiteDSN(dbPath, "foreign_keys(1)")), &gorm.Config{})
+	opened, err := openConfigDBWithRetry(dbPath)
 	if err != nil {
 		panic("Failed to connect to SQLite: " + err.Error())
 	}
+	db = opened
 
 	if err := db.AutoMigrate(&Collection{}, &SavedSong{}, &LocalMusicIndex{}); err != nil {
 		panic("Failed to migrate database: " + err.Error())
@@ -199,6 +199,7 @@ func InitDB() {
 	if err := backfillCollectionDefaults(); err != nil {
 		panic("Failed to normalize collection defaults: " + err.Error())
 	}
+	ensureConfigDBWalCheckpoint(db)
 }
 
 func CloseDB() {
