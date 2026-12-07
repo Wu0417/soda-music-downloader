@@ -612,6 +612,13 @@ function orderedAudioQualitySources() {
   });
 }
 
+function qualityUnavailableReason(source, option) {
+  const text = audioQualityOptionText(option);
+  const warning = audioQualityWarnings[source];
+  if (warning) return `${text}（不可用：${warning}）`;
+  return `${text}（当前 Cookie 无法获取：可能需要会员，或平台不提供该档位）`;
+}
+
 function populateAudioQualityDefaults(preferred) {
   const container = document.getElementById("setting-audio-quality-sources");
   const preferredDefaults = normalizeAudioQualityDefaults(preferred);
@@ -687,7 +694,7 @@ function populateAudioQualityDefaults(preferred) {
       choice.classList.toggle("is-disabled", !available);
       choice.title = available
         ? audioQualityOptionText(option)
-        : `${audioQualityOptionText(option)}（当前 Cookie 不可用）`;
+        : qualityUnavailableReason(source, option);
 
       const input = document.createElement("input");
       input.type = "radio";
@@ -707,7 +714,9 @@ function populateAudioQualityDefaults(preferred) {
     if (!availableOptions.length) {
       const empty = document.createElement("span");
       empty.className = "audio-quality-source-empty";
-      empty.textContent = "当前 Cookie 无可播放音质";
+      empty.textContent = audioQualityWarnings[source]
+        ? `无可播放音质：${audioQualityWarnings[source]}`
+        : "当前 Cookie 无可用音质，请到「平台 Cookie」一键自动择优或手动粘贴";
       row.appendChild(empty);
     }
     container.appendChild(row);
@@ -2233,7 +2242,9 @@ function downloadNoticeDuration() {
     : DEFAULT_DOWNLOAD_TIP_DURATION) * 1000;
 }
 
-function showToast(title, message = "", type = "info", duration = 0) {
+const TOAST_DURATION_MS = 3000;
+
+function showToast(title, message = "", type = "info", duration = TOAST_DURATION_MS) {
   let container = document.getElementById("app-toast-container");
   if (!container) {
     container = document.createElement("div");
@@ -2263,9 +2274,10 @@ function showToast(title, message = "", type = "info", duration = 0) {
     window.setTimeout(() => toast.remove(), 220);
   };
   toast.querySelector(".app-toast-close")?.addEventListener("click", () => close());
-  if (duration > 0) {
-    window.setTimeout(close, duration);
-  }
+  const ttl = Math.min(duration > 0 ? duration : TOAST_DURATION_MS, TOAST_DURATION_MS);
+  const timer = window.setTimeout(close, ttl);
+  toast.addEventListener("mouseenter", () => window.clearTimeout(timer));
+  toast.addEventListener("mouseleave", () => window.setTimeout(close, 1000));
   return close;
 }
 
@@ -6440,6 +6452,46 @@ function showUpdateBanner(info) {
   document.body.appendChild(banner);
 }
 
+// 把发布说明里的 Markdown 粗文本渲染成简洁条目：## 作为分组标题，- 作为列表项。
+function renderUpdateNotes(rawBody) {
+  const box = document.getElementById("appUpdateNotes");
+  if (!box) return;
+  const text = String(rawBody || "").replace(/\r\n/g, "\n").trim();
+  box.replaceChildren();
+  if (!text) {
+    box.hidden = true;
+    return;
+  }
+  let list = null;
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith("#")) {
+      const heading = document.createElement("div");
+      heading.className = "app-update-notes-heading";
+      heading.textContent = line.replace(/^#+\s*/, "");
+      box.appendChild(heading);
+      list = null;
+      continue;
+    }
+    if (/^[-*]\s+/.test(line)) {
+      if (!list) {
+        list = document.createElement("ul");
+        box.appendChild(list);
+      }
+      const item = document.createElement("li");
+      item.textContent = line.replace(/^[-*]\s+/, "").replace(/`/g, "");
+      list.appendChild(item);
+      continue;
+    }
+    const para = document.createElement("p");
+    para.textContent = line.replace(/`/g, "");
+    box.appendChild(para);
+    list = null;
+  }
+  box.hidden = box.childElementCount === 0;
+}
+
 function openUpdateModal(updateInfo = null) {
   const modal = document.getElementById("appUpdateModal");
   if (!modal) return;
@@ -6461,6 +6513,7 @@ function openUpdateModal(updateInfo = null) {
     if (summary) {
       summary.textContent = `当前版本 v${updateInfo.current_version || "-"}，GitHub 最新版本 v${updateInfo.latest_version || "-"}`;
     }
+    renderUpdateNotes(updateInfo.body);
   }
 
   modal.style.display = "flex";
@@ -6563,11 +6616,13 @@ async function loadDownloadQueue(page = downloadQueuePage) {
     if (list && renderKey !== downloadQueueRenderKey) {
       downloadQueueRenderKey = renderKey;
       const labels = {waiting:"等待下载", downloading:"正在下载", success:"下载成功", skipped:"已下载，跳过", failed:"下载失败", canceled:"已取消"};
+      const errorKinds = {network:"网络异常", timeout:"请求超时", rate:"上游限流", auth:"登录态失效", copyright:"版权缺失", not_found:"资源不存在", disk:"磁盘写入失败", ffmpeg:"缺少外部工具", unknown:"未知错误"};
       list.innerHTML = (data.tasks || []).map(task => {
         // 本地文件已保存仍可能伴随 WebDAV 或元数据失败，不能显示无条件成功。
         const hasWarning = task.Status === "success" && !!String(task.Warning || "").trim();
         const statusClass = hasWarning ? "warning" : task.Status;
-        const statusLabel = hasWarning ? "下载完成，有警告" : labels[task.Status] || "未知状态";
+        const retrying = task.Status === "waiting" && !!task.NextAttemptAt;
+        const statusLabel = hasWarning ? "下载完成，有警告" : retrying ? "等待自动重试" : labels[task.Status] || "未知状态";
         const action = task.Status === "waiting" ? `<button type="button" class="btn-pill queue-secondary-action" onclick="downloadQueueAction(${task.ID},'cancel')">取消</button>` : ["failed","canceled"].includes(task.Status) ? `<button type="button" class="btn-pill queue-secondary-action" onclick="downloadQueueAction(${task.ID},'retry')">重试</button>` : "";
         // reveal 按钮只在任务保存了真实本地路径时可用；直传任务 Path 为空、只有 RemotePath。
         const hasLocalPath = ["success","skipped"].includes(task.Status) && !!String(task.Path || "").trim() && !String(task.Path).startsWith("WebDAV:");
@@ -6581,7 +6636,8 @@ async function loadDownloadQueue(page = downloadQueuePage) {
             ? "WebDAV:" + (webSettings.webdavDir || "") + "/…"
             : (task.Directory || "") + "/…")
           : task.Directory || ""));
-        const detailHTML = String(detail).split(" | ").map((s) => escapeHtml(s)).join("<br>");
+        const errorKind = errorKinds[task.ErrorKind] || "";
+        const detailHTML = (errorKind ? `<strong class="queue-error-kind">${errorKind}</strong> ` : "") + String(detail).split(" | ").map((s) => escapeHtml(s)).join("<br>");
         return `<article class="queue-task"><div class="queue-task-main"><strong>${escapeHtml(task.Name || "未知歌曲")}</strong><span>${escapeHtml(task.Artist || "未知歌手")} · ${escapeHtml(task.Source)}</span><small>${detailHTML}</small></div><div class="queue-task-action"><span class="queue-status queue-status-${escapeHtml(statusClass)}">${statusLabel}</span><div class="queue-task-buttons">${reveal}${action}<button type="button" class="queue-delete-button" onclick="removeDownloadQueueTask(${task.ID})" title="删除任务" aria-label="删除任务：${escapeHtml(task.Name || "未知歌曲")}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button></div></div></article>`;
       }).join("") || '<div class="download-records-empty">暂无任务。选择歌曲后点击“批量下载”即可加入队列。</div>';
     }
@@ -6596,6 +6652,24 @@ async function loadDownloadQueue(page = downloadQueuePage) {
     if (el) el.textContent = `队列暂不可读取：${error.message}。将自动重试，已保存任务不会被清空。`;
   } finally {
     downloadQueueLoading = false;
+  }
+}
+
+async function retryFailedDownloads() {
+  const button = document.getElementById("downloadRetryFailedBtn");
+  if (button?.disabled) return;
+  if (button) button.disabled = true;
+  try {
+    const response = await fetch(`${API_ROOT}/api/downloads/queue/retry-failed`, {method:"POST", headers:{"X-Requested-With":"XMLHttpRequest"}});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.error) throw new Error(data.error || "重试失败");
+    downloadQueueRenderKey = "";
+    await loadDownloadQueue(1);
+    showToast("已重新排队", `重新加入 ${data.retried || 0} 个失败任务，会从第一首继续下载`, "success");
+  } catch (error) {
+    showToast("重试失败", error.message || String(error), "error");
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 
@@ -10676,7 +10750,10 @@ function switchSource(btn, options = {}) {
 
   const duration = ds.duration || "";
   const url = `${API_ROOT}/switch_source?name=${encodeURIComponent(name)}&artist=${encodeURIComponent(artist)}&source=${encodeURIComponent(source)}&duration=${encodeURIComponent(duration)}`;
-  return fetch(url)
+  // 单首换源最多等 15 秒，避免个别源卡住整批；超时按失败处理，不影响其他歌。
+  const controller = new AbortController();
+  const timeoutTimer = window.setTimeout(() => controller.abort(), 15000);
+  return fetch(url, { signal: controller.signal })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((song) => {
       updateCardWithSong(card, song);
@@ -10690,6 +10767,7 @@ function switchSource(btn, options = {}) {
       return false;
     })
     .finally(() => {
+      window.clearTimeout(timeoutTimer);
       btn.disabled = false;
       btn.style.opacity = "1";
     });
@@ -11464,7 +11542,7 @@ async function batchSwitchSource(options = {}) {
       '<i class="fa-solid fa-spinner fa-spin"></i> 换源中';
   }
 
-  const concurrency = Math.min(3, cards.length);
+  const concurrency = Math.min(4, cards.length);
   let nextIndex = 0;
   const runWorker = async () => {
     while (nextIndex < cards.length) {
@@ -12657,7 +12735,7 @@ async function refreshAppUpdate() {
 // ==========================================
 const USAGE_GUIDE_SEEN_KEY = "musicdl:usage_guide_seen";
 const USAGE_GUIDE_AUTO_KEY = "musicdl:usage_guide_auto";
-const USAGE_GUIDE_REVISION = "1";
+const USAGE_GUIDE_REVISION = "2";
 
 function usageGuideAutoEnabled() {
   try { return localStorage.getItem(USAGE_GUIDE_AUTO_KEY) === "1"; } catch (_) { return false; }
@@ -12720,3 +12798,671 @@ function initUsageGuide() {
   if (seen === USAGE_GUIDE_REVISION && !usageGuideAutoEnabled()) return;
   openUsageGuide();
 }
+// ==========================================
+// 启动自检与诊断包
+// ==========================================
+const SELFCHECK_STATUS_TEXT = { ok: "正常", warn: "注意", fail: "异常" };
+
+async function runSelfCheck() {
+  const list = document.getElementById("system-selfcheck-list");
+  const status = document.getElementById("system-selfcheck-status");
+  const button = document.getElementById("system-selfcheck-run");
+  if (button) button.disabled = true;
+  if (status) status.textContent = "正在检查…";
+  try {
+    const response = await fetch(`${API_ROOT}/system/selfcheck`, { headers: { Accept: "application/json" } });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error((data && data.error) || "自检失败");
+    renderSelfCheck(data);
+  } catch (error) {
+    if (list) list.replaceChildren();
+    if (status) status.textContent = `自检失败：${error.message || error}`;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+function renderSelfCheck(payload) {
+  const list = document.getElementById("system-selfcheck-list");
+  const status = document.getElementById("system-selfcheck-status");
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  if (list) {
+    list.replaceChildren();
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = `selfcheck-row is-${item.status || "warn"}`;
+      const dot = document.createElement("span");
+      dot.className = "selfcheck-dot";
+      const title = document.createElement("strong");
+      title.textContent = item.title || item.key || "";
+      const state = document.createElement("em");
+      state.textContent = SELFCHECK_STATUS_TEXT[item.status] || "";
+      const detail = document.createElement("span");
+      detail.className = "selfcheck-detail";
+      detail.textContent = item.detail || "";
+      row.append(dot, title, state, detail);
+      list.appendChild(row);
+    }
+  }
+  if (status) {
+    const bad = items.filter(item => item.status === "fail").length;
+    const warn = items.filter(item => item.status === "warn").length;
+    status.textContent = bad
+      ? `${bad} 项异常、${warn} 项需注意（${formatUpdateCheckedAt(payload.checked_at)}）`
+      : warn
+        ? `全部可用，${warn} 项建议处理（${formatUpdateCheckedAt(payload.checked_at)}）`
+        : `全部正常（${formatUpdateCheckedAt(payload.checked_at)}）`;
+  }
+}
+
+function exportDiagnostics() {
+  window.location.href = `${API_ROOT}/system/diagnostics`;
+}
+// ==========================================
+// Cookie 体检（读取 /cookies/health）
+// ==========================================
+const COOKIE_HEALTH_STATE = {
+  ok: { text: "可用", cls: "is-ok" },
+  login_missing: { text: "未登录", cls: "is-warn" },
+  unreachable: { text: "不可达", cls: "is-fail" },
+  empty: { text: "未配置", cls: "is-muted" },
+};
+
+let cookieHealthLoading = false;
+
+async function loadCookieHealth(force) {
+  if (cookieHealthLoading) return;
+  const list = document.getElementById("cookie-health-list");
+  if (!list) return;
+  cookieHealthLoading = true;
+  const button = document.querySelector(".cookie-health-refresh");
+  if (button) button.disabled = true;
+  try {
+    const url = `${API_ROOT}/cookies/health${force ? "?force=1" : ""}`;
+    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) throw new Error((data && data.error) || "体检失败");
+    renderCookieHealth(data);
+  } catch (error) {
+    list.replaceChildren();
+    const tip = document.createElement("p");
+    tip.className = "cookie-health-empty";
+    tip.textContent = `体检失败：${error.message || error}`;
+    list.appendChild(tip);
+  } finally {
+    cookieHealthLoading = false;
+    if (button) button.disabled = false;
+  }
+}
+
+function renderCookieHealth(payload) {
+  const list = document.getElementById("cookie-health-list");
+  if (!list) return;
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  list.replaceChildren();
+  if (!items.length) {
+    const tip = document.createElement("p");
+    tip.className = "cookie-health-empty";
+    tip.textContent = "还没有体检数据，点「重新体检」实测一次各平台延迟。";
+    list.appendChild(tip);
+    return;
+  }
+  for (const item of items) {
+    const meta = COOKIE_HEALTH_STATE[item.state] || { text: "未知", cls: "is-muted" };
+    const row = document.createElement("div");
+    row.className = `cookie-health-row ${meta.cls}`;
+
+    const dot = document.createElement("span");
+    dot.className = "selfcheck-dot";
+
+    const name = document.createElement("strong");
+    name.textContent = item.name || item.source || "";
+
+    const state = document.createElement("em");
+    state.textContent = meta.text;
+
+    const latency = document.createElement("span");
+    latency.className = "cookie-health-meta";
+    latency.textContent = item.reachable && item.latency_ms ? `${item.latency_ms} ms` : "";
+
+    const detail = document.createElement("span");
+    detail.className = "cookie-health-detail";
+    detail.textContent = item.message || "";
+
+    row.append(dot, name, state, latency, detail);
+    list.appendChild(row);
+  }
+  const counts = payload?.counts || {};
+  const summary = document.createElement("p");
+  summary.className = "cookie-health-empty";
+  summary.style.marginTop = "8px";
+  summary.textContent = `共 ${counts.total || items.length} 个平台：可用 ${counts.ok || 0}，未登录 ${counts.login_missing || 0}，不可达 ${counts.unreachable || 0}，未配置 ${counts.empty || 0}。`;
+  list.appendChild(summary);
+}
+
+function refreshCookieHealth() {
+  loadCookieHealth(true);
+}
+
+// ==========================================
+// 启动自检（进入设置常规页时自动跑一次）
+// ==========================================
+let startupSelfCheckStarted = false;
+
+function ensureStartupSelfCheck() {
+  if (startupSelfCheckStarted) return;
+  if (!document.getElementById("system-selfcheck-list")) return;
+  startupSelfCheckStarted = true;
+  runSelfCheck();
+}
+// ==========================================
+// 播放增强：均衡器 / 歌词偏移 / 无缝播放
+// ==========================================
+const PLAYER_FX_KEY = "sodaPlayerFx";
+const EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+const EQ_PRESETS = {
+  flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  pop: [1, 2, 3, 2, 0, -1, 1, 2, 3, 2],
+  rock: [4, 3, 1, -1, -2, 0, 2, 3, 4, 4],
+  vocal: [-2, -1, 1, 3, 4, 4, 2, 0, -1, -2],
+  bass: [6, 5, 4, 2, 0, -1, -1, 0, 0, 0],
+};
+
+function defaultPlayerFx() {
+  return { eqEnabled: false, eqPreset: "flat", bands: EQ_PRESETS.flat.slice(), lyricOffset: 0, gapless: true };
+}
+
+let playerFx = defaultPlayerFx();
+try {
+  const stored = JSON.parse(localStorage.getItem(PLAYER_FX_KEY) || "{}");
+  playerFx = { ...playerFx, ...(stored && typeof stored === "object" ? stored : {}) };
+  if (!Array.isArray(playerFx.bands) || playerFx.bands.length !== EQ_FREQS.length) {
+    playerFx.bands = (EQ_PRESETS[playerFx.eqPreset] || EQ_PRESETS.flat).slice();
+  }
+} catch (_) {}
+
+function savePlayerFx() {
+  try {
+    localStorage.setItem(PLAYER_FX_KEY, JSON.stringify(playerFx));
+  } catch (_) {}
+}
+
+let eqGraph = null;
+
+function ensureEqGraph() {
+  if (eqGraph) return eqGraph;
+  if (!ap || !ap.audio) return null;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  try {
+    const ctx = new Ctx();
+    const source = ctx.createMediaElementSource(ap.audio);
+    const filters = EQ_FREQS.map((freq, index) => {
+      const filter = ctx.createBiquadFilter();
+      filter.type = index === 0 ? "lowshelf" : index === EQ_FREQS.length - 1 ? "highshelf" : "peaking";
+      filter.frequency.value = freq;
+      filter.Q.value = 1.0;
+      filter.gain.value = 0;
+      return filter;
+    });
+    source.connect(filters[0]);
+    filters.forEach((filter, index) => {
+      if (filters[index + 1]) filter.connect(filters[index + 1]);
+    });
+    filters[filters.length - 1].connect(ctx.destination);
+    eqGraph = { ctx, source, filters };
+  } catch (error) {
+    eqGraph = null;
+  }
+  return eqGraph;
+}
+
+function applyPlayerEq() {
+  const graph = ensureEqGraph();
+  if (!graph) return;
+  if (graph.ctx.state === "suspended") graph.ctx.resume().catch(() => {});
+  const bands = playerFx.bands;
+  graph.filters.forEach((filter, index) => {
+    filter.gain.value = playerFx.eqEnabled ? Number(bands[index] || 0) : 0;
+  });
+}
+
+function renderEqBands() {
+  const host = document.getElementById("fx-eq-bands");
+  if (!host || host.dataset.built === "1") return;
+  host.dataset.built = "1";
+  host.replaceChildren();
+  EQ_FREQS.forEach((freq, index) => {
+    const cell = document.createElement("label");
+    cell.className = "fx-eq-band";
+    const value = document.createElement("span");
+    value.className = "fx-eq-value";
+    value.textContent = `${Number(playerFx.bands[index] || 0) > 0 ? "+" : ""}${Number(playerFx.bands[index] || 0)}`;
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "-12";
+    slider.max = "12";
+    slider.step = "1";
+    slider.value = String(Number(playerFx.bands[index] || 0));
+    slider.dataset.band = String(index);
+    slider.addEventListener("input", () => {
+      playerFx.bands[index] = Number(slider.value);
+      playerFx.eqPreset = "custom";
+      const preset = document.getElementById("fx-eq-preset");
+      if (preset) preset.value = "custom";
+      value.textContent = `${Number(slider.value) > 0 ? "+" : ""}${slider.value}`;
+      savePlayerFx();
+      applyPlayerEq();
+    });
+    const label = document.createElement("em");
+    label.textContent = freq >= 1000 ? `${freq / 1000}k` : String(freq);
+    cell.append(value, slider, label);
+    host.appendChild(cell);
+  });
+}
+
+function syncPlayerFxControls() {
+  const enabled = document.getElementById("fx-eq-enabled");
+  if (enabled) enabled.checked = !!playerFx.eqEnabled;
+  const preset = document.getElementById("fx-eq-preset");
+  if (preset) preset.value = playerFx.eqPreset || "flat";
+  const offset = document.getElementById("fx-lyric-offset");
+  if (offset) offset.value = String(playerFx.lyricOffset || 0);
+  const gapless = document.getElementById("fx-gapless");
+  if (gapless) gapless.checked = !!playerFx.gapless;
+  renderEqBands();
+  applyPlayerEq();
+}
+
+function bindPlayerFxControls() {
+  const enabled = document.getElementById("fx-eq-enabled");
+  if (enabled && enabled.dataset.bound !== "1") {
+    enabled.dataset.bound = "1";
+    enabled.addEventListener("change", () => {
+      playerFx.eqEnabled = enabled.checked;
+      savePlayerFx();
+      applyPlayerEq();
+    });
+  }
+  const preset = document.getElementById("fx-eq-preset");
+  if (preset && preset.dataset.bound !== "1") {
+    preset.dataset.bound = "1";
+    preset.addEventListener("change", () => {
+      playerFx.eqPreset = preset.value;
+      if (EQ_PRESETS[preset.value]) {
+        playerFx.bands = EQ_PRESETS[preset.value].slice();
+        const host = document.getElementById("fx-eq-bands");
+        if (host) host.dataset.built = "0";
+        renderEqBands();
+        const host2 = document.getElementById("fx-eq-bands");
+        if (host2) {
+          host2.querySelectorAll("input[data-band]").forEach((slider, index) => {
+            slider.value = String(playerFx.bands[index] || 0);
+            const label = slider.parentElement?.querySelector(".fx-eq-value");
+            if (label) label.textContent = `${Number(slider.value) > 0 ? "+" : ""}${slider.value}`;
+          });
+        }
+      }
+      savePlayerFx();
+      applyPlayerEq();
+    });
+  }
+  const offset = document.getElementById("fx-lyric-offset");
+  if (offset && offset.dataset.bound !== "1") {
+    offset.dataset.bound = "1";
+    const commit = () => {
+      const value = Math.max(-10000, Math.min(10000, Number(offset.value) || 0));
+      playerFx.lyricOffset = value;
+      savePlayerFx();
+    };
+    offset.addEventListener("change", commit);
+    offset.addEventListener("input", commit);
+  }
+  const gapless = document.getElementById("fx-gapless");
+  if (gapless && gapless.dataset.bound !== "1") {
+    gapless.dataset.bound = "1";
+    gapless.addEventListener("change", () => {
+      playerFx.gapless = gapless.checked;
+      savePlayerFx();
+    });
+  }
+  syncPlayerFxControls();
+}
+
+// 歌词偏移：按「每个新歌词数组只加一次增量」的方式打补丁，切歌后自动重新对齐。
+const lyricOffsetApplied = new WeakMap();
+
+function applyLyricOffsetPatch() {
+  const lines = ap?.lrc?.lrc;
+  if (!Array.isArray(lines) || !lines.length) return;
+  const target = Number(playerFx.lyricOffset || 0) / 1000;
+  const applied = lyricOffsetApplied.get(lines) || 0;
+  const delta = target - applied;
+  if (!delta) return;
+  lines.forEach((line) => {
+    line.time = Number(line.time || 0) + delta;
+  });
+  lyricOffsetApplied.set(lines, target);
+  if (typeof ap?.lrc?.update === "function") {
+    try {
+      ap.lrc.update();
+    } catch (_) {}
+  }
+}
+
+// 无缝播放：提前把下一首缓存到本地，切歌时几乎不用再起缓冲。
+let gaplessPreload = null;
+let gaplessPreloadURL = "";
+
+function preloadNextTrack() {
+  if (!playerFx.gapless || !ap?.list || !Array.isArray(ap.list.audios)) return;
+  const list = ap.list.audios;
+  if (list.length < 2) return;
+  const next = list[(ap.list.index + 1) % list.length];
+  const url = String(next?.url || "").trim();
+  if (!url || url === gaplessPreloadURL) return;
+  gaplessPreloadURL = url;
+  try {
+    gaplessPreload = new Audio();
+    gaplessPreload.preload = "auto";
+    gaplessPreload.src = url;
+  } catch (_) {}
+}
+
+let playerFxBound = false;
+
+function bindPlayerFx() {
+  if (playerFxBound || !ap || !ap.audio) return;
+  playerFxBound = true;
+  ap.audio.addEventListener("play", () => {
+    applyPlayerEq();
+    applyLyricOffsetPatch();
+    preloadNextTrack();
+  });
+  ap.audio.addEventListener("ended", () => {
+    preloadNextTrack();
+  });
+  if (typeof ap.on === "function") {
+    ap.on("listswitch", () => {
+      window.setTimeout(() => {
+        applyPlayerEq();
+        preloadNextTrack();
+      }, 260);
+      window.setTimeout(applyLyricOffsetPatch, 600);
+    });
+  }
+  applyPlayerEq();
+  preloadNextTrack();
+}
+
+window.setInterval(() => {
+  bindPlayerFx();
+  applyLyricOffsetPatch();
+}, 500);
+
+window.setInterval(() => {
+  if (!playerFx.eqEnabled) return;
+  const graph = eqGraph;
+  if (graph && graph.ctx.state === "suspended") {
+    graph.ctx.resume().catch(() => {});
+  }
+}, 3000);
+// ==========================================
+// 内置登录窗口
+// ==========================================
+let cookieLoginPollTimer = null;
+
+async function openCookieLogin(source) {
+  try {
+    const response = await fetch(`${API_ROOT}/cookies/login_window`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ source }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error((data && data.error) || "打开登录窗口失败");
+    }
+    showToast(
+      "已打开登录窗口",
+      "在弹出的窗口里完成登录，成功后会自动保存 Cookie",
+      "success",
+    );
+    pollCookieLogin(source);
+  } catch (error) {
+    showToast("无法打开内置登录窗口", error.message || String(error), "error");
+  }
+}
+
+function pollCookieLogin(source) {
+  if (cookieLoginPollTimer) window.clearInterval(cookieLoginPollTimer);
+  const startedAt = Date.now();
+  cookieLoginPollTimer = window.setInterval(async () => {
+    if (Date.now() - startedAt > 10 * 60 * 1000) {
+      window.clearInterval(cookieLoginPollTimer);
+      cookieLoginPollTimer = null;
+      return;
+    }
+    try {
+      const response = await fetch(
+        `${API_ROOT}/cookies/current?source=${encodeURIComponent(source)}`,
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data || !data.has_login) return;
+      window.clearInterval(cookieLoginPollTimer);
+      cookieLoginPollTimer = null;
+      const cookiesResponse = await fetch(`${API_ROOT}/cookies`, {
+        headers: { Accept: "application/json" },
+      });
+      const cookies = await cookiesResponse.json().catch(() => null);
+      if (cookies) syncSavedCookieBaselines(cookies);
+      if (typeof refreshCookieHealth === "function") refreshCookieHealth();
+      showToast(
+        "登录成功",
+        `${data.name || source} 的 Cookie 已自动保存`,
+        "success",
+      );
+    } catch (_) {}
+  }, 4000);
+}
+
+// 体检结果定时巡检：登录态从「可用」变成「未登录」时主动提示一次。
+const COOKIE_HEALTH_ALERT_KEY = "soda.cookieHealth.states";
+let cookieHealthMonitorTimer = null;
+let cookieHealthRefreshing = false;
+
+async function fetchCookieHealth(force) {
+  const response = await fetch(`${API_ROOT}/cookies/health${force ? "?force=1" : ""}`, {
+    headers: { Accept: "application/json" },
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error((data && data.error) || "体检失败");
+  return data;
+}
+
+function notifyCookieHealthChanges(items) {
+  let previous = {};
+  try {
+    previous = JSON.parse(window.localStorage.getItem(COOKIE_HEALTH_ALERT_KEY) || "{}") || {};
+  } catch (_) {
+    previous = {};
+  }
+  const next = {};
+  const expired = [];
+  for (const item of items) {
+    if (!item || !item.source) continue;
+    next[item.source] = item.state;
+    if (previous[item.source] === "ok" && item.state === "login_missing") {
+      expired.push(item.name || item.source);
+    }
+  }
+  try {
+    window.localStorage.setItem(COOKIE_HEALTH_ALERT_KEY, JSON.stringify(next));
+  } catch (_) {}
+  if (expired.length) {
+    showToast(
+      "登录已失效",
+      `${expired.join("、")} 需要重新登录，可在 设置 → Cookie 里点「内置登录」`,
+      "warning",
+    );
+  }
+}
+
+// 登录成功、切到 Cookie 页、定时巡检都走这里，避免重复请求。
+async function refreshCookieHealth(force = true) {
+  if (cookieHealthRefreshing) return null;
+  cookieHealthRefreshing = true;
+  try {
+    const data = await fetchCookieHealth(force);
+    notifyCookieHealthChanges(Array.isArray(data?.items) ? data.items : []);
+    if (document.getElementById("cookie-health-list")) renderCookieHealth(data);
+    return data;
+  } catch (_) {
+    return null;
+  } finally {
+    cookieHealthRefreshing = false;
+  }
+}
+
+function startCookieHealthMonitor() {
+  if (cookieHealthMonitorTimer) return;
+  window.setTimeout(() => {
+    if (!document.hidden) void refreshCookieHealth(false);
+  }, 8000);
+  cookieHealthMonitorTimer = window.setInterval(() => {
+    if (!document.hidden) void refreshCookieHealth(false);
+  }, 10 * 60 * 1000);
+}
+
+document.addEventListener("DOMContentLoaded", startCookieHealthMonitor);
+
+// ==========================================
+// 一键升级
+// ==========================================
+let updateInstallTimer = null;
+
+function ensureUpdateProgressBar() {
+  let bar = document.getElementById("appUpdateProgress");
+  if (bar) return bar;
+  bar = document.createElement("progress");
+  bar.id = "appUpdateProgress";
+  bar.className = "app-update-progress";
+  bar.max = 100;
+  bar.value = 0;
+  const text = document.createElement("span");
+  text.id = "appUpdateProgressText";
+  text.className = "app-update-progress-text";
+  const actions = document.querySelector("#appUpdateModal .update-modal-actions");
+  if (actions && actions.parentElement) {
+    actions.parentElement.insertBefore(bar, actions);
+    actions.parentElement.insertBefore(text, actions);
+  }
+  return bar;
+}
+
+function formatUpdateSpeed(bytesPerSecond) {
+  const value = Number(bytesPerSecond) || 0;
+  if (value <= 0) return "";
+  if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB/s`;
+  return `${Math.max(1, Math.round(value / 1024))} KB/s`;
+}
+
+function stopUpdateProgressPolling() {
+  if (updateInstallTimer) {
+    window.clearInterval(updateInstallTimer);
+    updateInstallTimer = null;
+  }
+}
+
+function pollUpdateInstallProgress() {
+  stopUpdateProgressPolling();
+  const bar = ensureUpdateProgressBar();
+  const text = document.getElementById("appUpdateProgressText");
+  updateInstallTimer = window.setInterval(async () => {
+    try {
+      const response = await fetch(`${API_ROOT}/app_update/install/status`, { headers: { Accept: "application/json" } });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) return;
+      const percent = Math.max(0, Math.min(100, Number(data.percent) || 0));
+      if (bar) {
+        bar.hidden = false;
+        bar.value = percent;
+      }
+      if (text) {
+        if (data.stage === "downloading") {
+          const speed = formatUpdateSpeed(data.speed);
+          text.textContent = `正在下载 v${data.version || ""}：${percent}%${speed ? ` · ${speed}` : ""}`;
+        } else if (data.stage === "verifying") {
+          text.textContent = "下载完成，正在校验 SHA256…";
+        } else if (data.stage === "installing") {
+          text.textContent = "校验通过，正在替换程序…";
+        } else if (data.stage === "restarting") {
+          text.textContent = "替换完成，正在重启…";
+        } else if (data.stage === "failed") {
+          text.textContent = `升级失败：${data.error || "未知错误"}`;
+          stopUpdateProgressPolling();
+          const button = document.getElementById("appUpdateInstallBtn");
+          if (button) button.disabled = false;
+          showToast("升级失败", data.error || "下载或替换失败", "error");
+        }
+      }
+      if (data.stage === "restarting") stopUpdateProgressPolling();
+    } catch (_) {}
+  }, 800);
+}
+
+async function installAppUpdate() {
+  const button = document.getElementById("appUpdateInstallBtn");
+  const status = document.getElementById("updateCheckStatus");
+  if (button && button.disabled) return;
+  if (!window.confirm("将下载最新版本并自动替换当前程序，完成后软件会自动重启。继续吗？")) {
+    return;
+  }
+  if (button) button.disabled = true;
+  if (status) status.textContent = "正在准备下载…";
+  try {
+    const response = await fetch(`${API_ROOT}/app_update/install`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({}),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error((data && data.error) || "升级失败");
+    }
+    if (status) status.textContent = `新版本 v${data.version || ""} 开始下载`;
+    pollUpdateInstallProgress();
+  } catch (error) {
+    if (status) status.textContent = `升级失败：${error.message || error}`;
+    showToast("升级失败", error.message || String(error), "error");
+    if (button) button.disabled = false;
+  }
+}
+// ==========================================
+// 列表渲染优化：封面图懒加载 + 新增节点自动补标记
+// ==========================================
+function applyLazyImages(root = document) {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  root.querySelectorAll("img:not([loading])").forEach((img) => {
+    img.loading = "lazy";
+    img.decoding = "async";
+  });
+  if (root.tagName === "IMG" && !root.hasAttribute("loading")) {
+    root.loading = "lazy";
+    root.decoding = "async";
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  applyLazyImages();
+  if (typeof MutationObserver !== "function") return;
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        applyLazyImages(node);
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+});

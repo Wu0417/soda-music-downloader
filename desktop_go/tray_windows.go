@@ -31,7 +31,11 @@ const (
 	wmContextMenu   uint32 = 0x007B
 
 	nimAdd    uint32 = 0x00000000
+	nimModify uint32 = 0x00000001
 	nimDelete uint32 = 0x00000002
+
+	nifInfo   uint32 = 0x00000010
+	niifInfo  uint32 = 0x00000001
 
 	nifMessage uint32 = 0x00000001
 	nifIcon    uint32 = 0x00000002
@@ -260,6 +264,24 @@ func (t *systemTrayController) addIcon() error {
 		return fmt.Errorf("Shell_NotifyIconW(NIM_ADD): %w", callErr)
 	}
 	return nil
+}
+
+// Notify 用托盘气泡发一条系统通知（标题 + 正文），8 秒后自动消失。
+func (t *systemTrayController) Notify(title string, message string) {
+	if t.hwnd == 0 {
+		return
+	}
+	data := t.newNotifyData()
+	data.UFlags = nifInfo
+	data.DwInfoFlags = niifInfo
+	if tip, err := windows.UTF16FromString(title); err == nil {
+		copy(data.SzInfoTitle[:len(data.SzInfoTitle)-1], tip)
+	}
+	if body, err := windows.UTF16FromString(message); err == nil {
+		copy(data.SzInfo[:len(data.SzInfo)-1], body)
+	}
+	data.UTimeoutOrVer = 8000
+	_, _, _ = procShellNotifyIconW.Call(uintptr(nimModify), uintptr(unsafe.Pointer(&data)))
 }
 
 func (t *systemTrayController) removeIcon() {

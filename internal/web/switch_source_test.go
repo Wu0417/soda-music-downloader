@@ -31,8 +31,8 @@ func TestAppJSBatchSwitchSourceUsesConcurrentWorkers(t *testing.T) {
 
 	js := string(content)
 	for _, want := range []string{
-		"return fetch(url)",
-		"const concurrency = Math.min(3, cards.length)",
+		"return fetch(url, { signal: controller.signal })",
+		"const concurrency = Math.min(4, cards.length)",
 		"Promise.all(Array.from({ length: concurrency }, runWorker))",
 	} {
 		if !strings.Contains(js, want) {

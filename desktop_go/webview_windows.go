@@ -71,6 +71,8 @@ func main() {
 	} else {
 		defer taskbarToolbar.Close()
 	}
+	web.SetDesktopCookieLogin(openCookieLoginWindow)
+	defer web.SetDesktopCookieLogin(nil)
 	trayController, err := installSystemTray(w, settings)
 	if err != nil {
 		log.Printf("system tray is unavailable: %v", err)
@@ -78,6 +80,17 @@ func main() {
 		defer trayController.Close()
 		web.SetDesktopSettingsObserver(trayController.ApplySettings)
 		defer web.SetDesktopSettingsObserver(nil)
+	}
+	// 下载进度映射到任务栏图标，下载结束发一条系统通知。
+	web.SetDesktopDownloadProgress(func(active bool, percent int, done int64, total int64) {
+		if taskbarToolbar != nil {
+			taskbarToolbar.applyProgress(active, percent)
+		}
+	})
+	defer web.SetDesktopDownloadProgress(nil)
+	if trayController != nil {
+		web.SetDesktopNotification(trayController.Notify)
+		defer web.SetDesktopNotification(nil)
 	}
 	w.Navigate(target)
 	if trayController != nil && (startupArgsMinimized(os.Args[1:]) || settings.StartMinimized) {

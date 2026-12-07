@@ -44,8 +44,12 @@ type DownloadTask struct {
 	Status     string `gorm:"index"`
 	Attempts   int
 	Error      string
-	Warning    string
-	Path       string
+	// ErrorKind 是失败归类（network/timeout/...），前端据此显示中文原因。
+	ErrorKind string `json:"ErrorKind"`
+	// NextAttemptAt 是自动重试的下次可执行时间，为空表示立即可执行。
+	NextAttemptAt *time.Time `json:"NextAttemptAt"`
+	Warning       string
+	Path          string
 	// RemotePath 仅用于展示云端位置（WebDAV 直传/双写），不参与本地 reveal。
 	RemotePath string
 	CreatedAt  time.Time
@@ -162,7 +166,7 @@ func (q *DownloadQueue) Get(id uint) (DownloadTask, error) {
 func (q *DownloadQueue) Retry(id uint) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	result := q.db.Model(&DownloadTask{}).Where("id = ? AND status IN ?", id, []string{DownloadStatusFailed, TaskCanceled}).Updates(map[string]interface{}{"status": TaskWaiting, "error": "", "warning": "", "path": "", "remote_path": ""})
+	result := q.db.Model(&DownloadTask{}).Where("id = ? AND status IN ?", id, []string{DownloadStatusFailed, TaskCanceled}).Updates(map[string]interface{}{"status": TaskWaiting, "error": "", "error_kind": "", "next_attempt_at": nil, "attempts": 0, "warning": "", "path": "", "remote_path": ""})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -212,6 +216,62 @@ func (q *DownloadQueue) Clear() error {
 	})
 }
 
+// MaxDownloadAutoRetries 是自动重试上限（不含首次尝试）。
+const MaxDownloadAutoRetries = 3
+
+// downloadRetryDelay 返回第 attempt 次失败后的等待时间：2s、4s、8s。
+func downloadRetryDelay(attempt int) time.Duration {
+	if attempt < 1 {
+		attempt = 1
+	}
+	delay := time.Duration(1<<uint(attempt)) * time.Second
+	if delay > 30*time.Second {
+		delay = 30 * time.Second
+	}
+	return delay
+}
+
+// reschedule 把失败任务放回等待队列，并记录下次可执行时间与失败原因。
+func (q *DownloadQueue) reschedule(task *DownloadTask, cause error, kind string, attempt int) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	delay := downloadRetryDelay(attempt)
+	next := time.Now().Add(delay)
+	return q.db.Model(&DownloadTask{}).Where("id = ? AND status = ?", task.ID, TaskDownloading).Updates(map[string]interface{}{
+		"status":          TaskWaiting,
+		"error":           cause.Error(),
+		"error_kind":      kind,
+		"next_attempt_at": next,
+		"warning":         fmt.Sprintf("%s，%d 秒后自动重试（%d/%d）", DownloadErrorLabel(kind), int(delay.Seconds()), attempt, MaxDownloadAutoRetries),
+	}).Error
+}
+
+// RetryFailed 把所有失败/取消的任务重新排队，返回被重排的数量。
+func (q *DownloadQueue) RetryFailed() (int64, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	result := q.db.Model(&DownloadTask{}).Where("removed = ? AND status IN ?", false, []string{DownloadStatusFailed, TaskCanceled}).Updates(map[string]interface{}{
+		"status": TaskWaiting, "error": "", "error_kind": "", "next_attempt_at": nil, "attempts": 0, "warning": "", "path": "", "remote_path": "",
+	})
+	return result.RowsAffected, result.Error
+}
+
+// Stats 只返回各状态计数，供进度条与通知使用，避免拉整页任务。
+func (q *DownloadQueue) Stats() (map[string]int64, error) {
+	var groups []struct {
+		Status string
+		Count  int64
+	}
+	if err := q.db.Model(&DownloadTask{}).Where("removed = ?", false).Select("status, count(*) as count").Group("status").Scan(&groups).Error; err != nil {
+		return nil, err
+	}
+	counts := make(map[string]int64, len(groups)+1)
+	for _, group := range groups {
+		counts[group.Status] = group.Count
+	}
+	return counts, nil
+}
+
 func (q *DownloadQueue) recoverInterrupted() error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -227,14 +287,14 @@ func (q *DownloadQueue) claim() (*DownloadTask, error) {
 	defer q.mu.Unlock()
 	var task DownloadTask
 	err := q.db.Transaction(func(tx *gorm.DB) error {
-		lookup := tx.Where("status = ?", TaskWaiting).Order("id ASC").Limit(1).Find(&task)
+		lookup := tx.Where("status = ? AND (next_attempt_at IS NULL OR next_attempt_at <= ?)", TaskWaiting, time.Now()).Order("id ASC").Limit(1).Find(&task)
 		if lookup.Error != nil {
 			return lookup.Error
 		}
 		if lookup.RowsAffected == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		result := tx.Model(&DownloadTask{}).Where("id = ? AND status = ?", task.ID, TaskWaiting).Updates(map[string]interface{}{"status": TaskDownloading, "attempts": gorm.Expr("attempts + 1")})
+		result := tx.Model(&DownloadTask{}).Where("id = ? AND status = ?", task.ID, TaskWaiting).Updates(map[string]interface{}{"status": TaskDownloading, "attempts": gorm.Expr("attempts + 1"), "next_attempt_at": nil})
 		if result.Error != nil {
 			return result.Error
 		}
@@ -262,7 +322,7 @@ func (q *DownloadQueue) finish(id uint, result DownloadTaskResult, err error) er
 		if err := tx.Where("id = ? AND removed = ?", id, true).Delete(&DownloadTask{}).Error; err != nil {
 			return err
 		}
-		return tx.Model(&DownloadTask{}).Where("id = ? AND status = ?", id, TaskDownloading).Updates(map[string]interface{}{"status": status, "error": message, "warning": result.Warning, "path": result.Path, "remote_path": result.RemotePath}).Error
+		return tx.Model(&DownloadTask{}).Where("id = ? AND status = ?", id, TaskDownloading).Updates(map[string]interface{}{"status": status, "error": message, "error_kind": DownloadErrorKind(err), "next_attempt_at": nil, "warning": result.Warning, "path": result.Path, "remote_path": result.RemotePath}).Error
 	})
 }
 func processDownloadTask(process DownloadTaskProcessor, input DownloadTaskInput) (result DownloadTaskResult, err error) {
@@ -296,6 +356,19 @@ func (q *DownloadQueue) Start(ctx context.Context, process DownloadTaskProcessor
 					var result DownloadTaskResult
 					if err == nil {
 						result, err = processDownloadTask(process, input)
+					}
+					// 可恢复错误（网络/超时/限流）先指数退避重排，不直接判死。
+					if err != nil {
+						kind := DownloadErrorKind(err)
+						// claim 返回的是自增前的 attempts，这里用 realAttempt 判断是否还有重试额度。
+						realAttempt := task.Attempts + 1
+						if DownloadErrorRetryable(kind) && realAttempt <= MaxDownloadAutoRetries {
+							rescheduleErr := q.reschedule(task, err, kind, realAttempt)
+							if rescheduleErr == nil {
+								continue
+							}
+							log.Printf("reschedule download task %d: %v", task.ID, rescheduleErr)
+						}
 					}
 					for {
 						if saveErr := q.finish(task.ID, result, err); saveErr == nil {

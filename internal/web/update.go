@@ -32,6 +32,7 @@ type githubRelease struct {
 		BrowserDownloadURL string `json:"browser_download_url"`
 		Size               int64  `json:"size"`
 		ContentType        string `json:"content_type"`
+		Digest             string `json:"digest"`
 	} `json:"assets"`
 }
 
@@ -62,6 +63,7 @@ type updateCheckResponse struct {
 }
 
 func RegisterUpdateRoutes(api *gin.RouterGroup) {
+	registerUpdateInstallRoute(api)
 	api.GET("/app_update/check", func(c *gin.Context) {
 		settings := core.GetWebSettings()
 		repoURL := strings.TrimSpace(c.DefaultQuery("repo", settings.UpdateRepoURL))
@@ -180,17 +182,26 @@ func checkLatestRelease(ctx context.Context, repoURL string, proxyEnabled bool, 
 	}, nil
 }
 
+// githubAPIMirrors 是 api.github.com 不可达（DNS 污染、SNI 阻断、限流）时的备用入口。
+// 与直连并发竞速，谁先返回可用结果就用谁，正常网络下直连几乎总是最快。
+var githubAPIMirrors = []string{
+	"https://api.kkgithub.com",
+	"https://ghfast.top/https://api.github.com",
+	"https://gh-proxy.com/https://api.github.com",
+}
+
 func fetchLatestGitHubRelease(ctx context.Context, owner string, repo string, proxyEnabled bool, proxyURL string) (githubRelease, error) {
-	apiURL := strings.TrimRight(githubAPIBaseURL, "/") + fmt.Sprintf("/repos/%s/%s/releases/latest", owner, repo)
-	candidates := []string{apiURL}
+	path := fmt.Sprintf("/repos/%s/%s/releases/latest", owner, repo)
+	apiURL := strings.TrimRight(githubAPIBaseURL, "/") + path
+	candidates := make([]string, 0, len(githubAPIMirrors)+2)
 	if proxyEnabled && strings.TrimSpace(proxyURL) != "" {
 		if proxied := proxiedGitHubURL(apiURL, proxyURL, true); proxied != "" && proxied != apiURL {
-			candidates = []string{proxied, apiURL}
+			candidates = append(candidates, proxied)
 		}
 	}
-
-	if len(candidates) == 1 {
-		return requestGitHubRelease(ctx, candidates[0])
+	candidates = append(candidates, apiURL)
+	for _, mirror := range githubAPIMirrors {
+		candidates = append(candidates, strings.TrimRight(mirror, "/")+path)
 	}
 	return raceGitHubReleaseCandidates(ctx, candidates)
 }
@@ -366,6 +377,7 @@ func preferredUpdateAssetIndex(assets []struct {
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Size               int64  `json:"size"`
 	ContentType        string `json:"content_type"`
+	Digest             string `json:"digest"`
 }) int {
 	if len(assets) == 0 {
 		return -1

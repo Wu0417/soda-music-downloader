@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -103,6 +104,14 @@ func downloadSongDataWithTemplate(song *model.Song, withCover, fetchLyrics, embe
 		}
 	}
 
+	// ffmpeg 不可用或嵌入失败时，改由纯 Go 写入器补齐标签，保证下载完成即有元数据。
+	if (ext == "mp3" || ext == "flac") && bytes.Equal(finalData, audioData) &&
+		(normalized.Album != "" || lyricForEmbedding != "" || len(coverData) > 0) {
+		if tagged, tagErr := applyNativeTags(finalData, ext, &normalized, lyricForEmbedding, coverData, coverMime); tagErr == nil {
+			finalData = tagged
+			warning = ""
+		}
+	}
 	if ext == "" {
 		ext = DetectAudioExt(finalData)
 	}

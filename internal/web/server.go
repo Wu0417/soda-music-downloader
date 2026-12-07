@@ -810,6 +810,8 @@ func StartWithOptions(port string, opts StartOptions) {
 	// 后台每隔 6 小时查一次仓库最新发布，结果缓存给前端秒读。
 	registerReleaseWatchRoutes(api)
 	StartReleaseWatcher()
+	// Cookie 体检、启动自检与诊断包导出。
+	RegisterMaintenanceRoutes(configAPI)
 
 	queue, err := core.OpenDownloadQueue()
 	if err != nil {
@@ -817,6 +819,8 @@ func StartWithOptions(port string, opts StartOptions) {
 		return
 	}
 	RegisterDownloadQueueRoutes(api, queue)
+	// 任务栏进度条与「下载完成」系统通知；网页版没有钩子时会自动跳过。
+	StartDownloadQueueMonitor(queue)
 
 	queueContext, stopQueue := context.WithCancel(context.Background())
 	defer stopQueue()

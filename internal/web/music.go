@@ -1854,11 +1854,124 @@ var (
 
 const (
 	switchMaxCandidatesPerSource     = 8
-	switchSourceSearchTimeout        = 6 * time.Second
+	switchSourceSearchTimeout        = 4 * time.Second
 	switchHighConfidenceScore        = 0.98
 	switchParallelValidationLimit    = 12
 	switchParallelValidationParallel = 6
+
+// switchTotalBudget 是单次换源的总时限：到点就用手上已经验证过的候选。
+	switchTotalBudget = 8 * time.Second
 )
+
+type switchCacheEntry struct {
+	song   model.Song
+	score  float64
+	expire time.Time
+}
+
+type switchSourceStat struct {
+	mu            sync.Mutex
+	ewmaLatencyMS float64
+	failures      int
+	cooldownUntil time.Time
+}
+
+var (
+	switchResultCache  sync.Map // name|artist|current|target|duration -> switchCacheEntry
+	switchSourceHealth sync.Map // source -> *switchSourceStat
+)
+
+const switchCacheTTL = 10 * time.Minute
+
+func switchCacheKey(name, artist, current, target string, duration int) string {
+	return strings.Join([]string{strings.ToLower(name), strings.ToLower(artist), current, target, strconv.Itoa(duration)}, "|")
+}
+
+func loadSwitchCache(key string) (switchCacheEntry, bool) {
+	value, ok := switchResultCache.Load(key)
+	if !ok {
+		return switchCacheEntry{}, false
+	}
+	entry := value.(switchCacheEntry)
+	if time.Now().After(entry.expire) {
+		switchResultCache.Delete(key)
+		return switchCacheEntry{}, false
+	}
+	return entry, true
+}
+
+func storeSwitchCache(key string, song model.Song, score float64) {
+	switchResultCache.Store(key, switchCacheEntry{song: song, score: score, expire: time.Now().Add(switchCacheTTL)})
+}
+
+func switchSourceStatFor(source string) *switchSourceStat {
+	if value, ok := switchSourceHealth.Load(source); ok {
+		return value.(*switchSourceStat)
+	}
+	stat := &switchSourceStat{}
+	actual, _ := switchSourceHealth.LoadOrStore(source, stat)
+	return actual.(*switchSourceStat)
+}
+
+// recordSwitchSourceResult 记录一次搜索耗时与结果，用于后续按「又快又稳」排序。
+func recordSwitchSourceResult(source string, elapsed time.Duration, hit bool) {
+	stat := switchSourceStatFor(source)
+	latency := float64(elapsed.Milliseconds())
+	stat.mu.Lock()
+	defer stat.mu.Unlock()
+	if stat.ewmaLatencyMS == 0 {
+		stat.ewmaLatencyMS = latency
+	} else {
+		stat.ewmaLatencyMS = stat.ewmaLatencyMS*0.7 + latency*0.3
+	}
+	if !hit {
+		stat.failures++
+		// 连续失败 3 次先冷处理 1 分钟，避免每首歌都死在同一个源上。
+		if stat.failures >= 3 {
+			stat.cooldownUntil = time.Now().Add(time.Minute)
+			stat.failures = 0
+		}
+		return
+	}
+	stat.failures = 0
+}
+
+// rankSwitchSources 把源按「是否冷却、平均延迟」排序，冷却中的源排到最后仍会尝试。
+func rankSwitchSources(sources []string) []string {
+	if len(sources) <= 1 {
+		return sources
+	}
+	ranked := append([]string(nil), sources...)
+	type scored struct {
+		source    string
+		cooldown  bool
+		latencyMS float64
+	}
+	scores := make([]scored, len(ranked))
+	for index, source := range ranked {
+		stat := switchSourceStatFor(source)
+		stat.mu.Lock()
+		scores[index] = scored{source: source, cooldown: time.Now().Before(stat.cooldownUntil), latencyMS: stat.ewmaLatencyMS}
+		stat.mu.Unlock()
+	}
+	sort.SliceStable(scores, func(a, b int) bool {
+		if scores[a].cooldown != scores[b].cooldown {
+			return !scores[a].cooldown
+		}
+		latencyA, latencyB := scores[a].latencyMS, scores[b].latencyMS
+		if latencyA == 0 {
+			latencyA = 1500
+		}
+		if latencyB == 0 {
+			latencyB = 1500
+		}
+		return latencyA < latencyB
+	})
+	for index := range scores {
+		ranked[index] = scores[index].source
+	}
+	return ranked
+}
 
 func findBestSwitchSong(name string, artist string, current string, target string, origDuration int) (*model.Song, float64, error) {
 	name = strings.TrimSpace(name)
@@ -1875,58 +1988,118 @@ func findBestSwitchSong(name string, artist string, current string, target strin
 		keyword = name + " " + artist
 	}
 
+	cacheKey := switchCacheKey(name, artist, current, target, origDuration)
+	if cached, ok := loadSwitchCache(cacheKey); ok {
+		song := cached.song
+		return &song, cached.score, nil
+	}
+
 	sources := switchCandidateSources(current, target)
 	if len(sources) == 0 {
 		return nil, 0, fmt.Errorf("no match")
 	}
+	sources = rankSwitchSources(sources)
+	deadline := time.Now().Add(switchTotalBudget)
+
+	type candidateBatch struct {
+		source     string
+		candidates []switchCandidate
+	}
+	batches := make(chan candidateBatch, len(sources))
+	validated := make(chan switchCandidate, switchParallelValidationLimit)
 
 	var wg sync.WaitGroup
-	results := make(chan switchSearchResult, len(sources))
-	var candidates []switchCandidate
-
 	for _, src := range sources {
-		wg.Add(1)
-		go func(s string, f func(string) ([]model.Song, error)) {
-			defer wg.Done()
-			sourceCandidates := searchSwitchSourceCandidates(s, f, keyword, name, artist, origDuration)
-			if len(sourceCandidates) == 0 {
-				return
-			}
-			results <- switchSearchResult{source: s, candidates: sourceCandidates}
-		}(src, switchSearchFuncProvider(src))
-	}
-
-	go func() {
-		wg.Wait()
-		close(results)
-	}()
-
-	for result := range results {
-		candidates = append(candidates, result.candidates...)
-		sortSwitchCandidates(result.candidates)
-		if len(result.candidates) == 0 {
+		fn := switchSearchFuncProvider(src)
+		if fn == nil {
 			continue
 		}
+		wg.Add(1)
+		go func(source string, search func(string) ([]model.Song, error)) {
+			defer wg.Done()
+			started := time.Now()
+			found := searchSwitchSourceCandidates(source, search, keyword, name, artist, origDuration)
+			recordSwitchSourceResult(source, time.Since(started), len(found) > 0)
+			if len(found) == 0 {
+				return
+			}
+			select {
+			case batches <- candidateBatch{source: source, candidates: found}:
+			default:
+			}
+		}(src, fn)
+	}
+	go func() {
+		wg.Wait()
+		close(batches)
+	}()
 
-		best := result.candidates[0]
-		if isHighConfidenceSwitchCandidate(best, origDuration) && switchValidatePlayable(&best.song) {
-			tmp := best.song
-			return &tmp, best.score, nil
+	// 每个源一到就排序并立刻并行验证它的头号候选，先通过先返回。
+	var (
+		all          []switchCandidate
+		outstanding  int
+		batchOpen    = true
+		bestVerified switchCandidate
+	)
+	for batchOpen || outstanding > 0 {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			break
+		}
+		select {
+		case batch, ok := <-batches:
+			if !ok {
+				batchOpen = false
+				continue
+			}
+			sortSwitchCandidates(batch.candidates)
+			all = append(all, batch.candidates...)
+			top := batch.candidates[0]
+			outstanding++
+			go func(candidate switchCandidate) {
+				if switchValidatePlayable(&candidate.song) {
+					select {
+					case validated <- candidate:
+					default:
+					}
+				}
+				validated <- switchCandidate{score: -1}
+			}(top)
+		case candidate := <-validated:
+			outstanding--
+			if candidate.score < 0 {
+				continue
+			}
+			if isHighConfidenceSwitchCandidate(candidate, origDuration) {
+				song := candidate.song
+				storeSwitchCache(cacheKey, song, candidate.score)
+				return &song, candidate.score, nil
+			}
+			if candidate.score > bestVerified.score {
+				bestVerified = candidate
+			}
+		case <-time.After(remaining):
+			batchOpen = false
 		}
 	}
 
-	if len(candidates) == 0 {
-		return nil, 0, fmt.Errorf("no match")
+	if bestVerified.score > 0 {
+		song := bestVerified.song
+		storeSwitchCache(cacheKey, song, bestVerified.score)
+		return &song, bestVerified.score, nil
 	}
 
-	sortSwitchCandidates(candidates)
-	if selected, score, ok := validateSwitchCandidates(candidates); ok {
+	if len(all) == 0 {
+		return nil, 0, fmt.Errorf("no match")
+	}
+	sortSwitchCandidates(all)
+	if selected, score, ok := validateSwitchCandidates(all); ok {
+		storeSwitchCache(cacheKey, *selected, score)
 		return selected, score, nil
 	}
 
 	return nil, 0, fmt.Errorf("no playable match")
 }
-
 func switchCandidateSources(current string, target string) []string {
 	current = strings.TrimSpace(current)
 	target = strings.TrimSpace(target)

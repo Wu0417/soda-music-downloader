@@ -248,6 +248,20 @@
                         <i class="fa-solid fa-rotate" aria-hidden="true"></i> 立即检查最新版本
                     </button>
                 </div>
+
+                <div class="cookie-item setting-item">
+                    <label for="system-selfcheck-status">启动自检</label>
+                    <p class="setting-hint" id="system-selfcheck-status" style="margin-left: 0;">检查下载目录是否可写、Cookie 配置、汽水签名器与配置文件。</p>
+                    <div id="system-selfcheck-list" class="selfcheck-list"></div>
+                    <div class="selfcheck-actions">
+                        <button type="button" class="btn-pill btn-pill-switch" id="system-selfcheck-run" onclick="runSelfCheck()">
+                            <i class="fa-solid fa-stethoscope" aria-hidden="true"></i> 运行自检
+                        </button>
+                        <button type="button" class="btn-pill" id="system-diagnostics-export" onclick="exportDiagnostics()">
+                            <i class="fa-solid fa-file-zipper" aria-hidden="true"></i> 导出诊断包
+                        </button>
+                    </div>
+                </div>
                 <div class="cookie-item setting-item">
                     <label class="setting-toggle" for="setting-vg-change-cover">
                         <input type="checkbox" id="setting-vg-change-cover">
@@ -279,6 +293,36 @@
                         <span class="setting-toggle-text">显示“导出视频”按钮</span>
                     </label>
                     <p class="setting-hint">控制视频生成弹窗中的导出视频入口，默认隐藏。</p>
+                </div>                <div class="cookie-item setting-item player-fx-card">
+                    <label class="setting-toggle" for="fx-eq-enabled">
+                        <input type="checkbox" id="fx-eq-enabled">
+                        <span class="setting-switch" aria-hidden="true"></span>
+                        <span class="setting-toggle-text">均衡器（10 段）</span>
+                    </label>
+                    <p class="setting-hint">按频段微调听感，关闭时完全直通，不处理音频。</p>
+                    <div class="fx-eq-toolbar">
+                        <select id="fx-eq-preset" class="fx-select" aria-label="均衡器预设">
+                            <option value="flat">平直</option>
+                            <option value="pop">流行</option>
+                            <option value="rock">摇滚</option>
+                            <option value="vocal">人声</option>
+                            <option value="bass">低音增强</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                        <span class="setting-hint" style="margin:0;">单位：dB，范围 ±12</span>
+                    </div>
+                    <div id="fx-eq-bands" class="fx-eq-bands"></div>
+                    <div class="fx-offset-row">
+                        <label for="fx-lyric-offset">歌词偏移</label>
+                        <input type="number" id="fx-lyric-offset" class="fx-number" min="-10000" max="10000" step="100" value="0">
+                        <span class="setting-hint" style="margin:0;">毫秒，正数歌词提前，负数延后</span>
+                    </div>
+                    <label class="setting-toggle" for="fx-gapless">
+                        <input type="checkbox" id="fx-gapless" checked>
+                        <span class="setting-switch" aria-hidden="true"></span>
+                        <span class="setting-toggle-text">无缝播放（预加载下一首）</span>
+                    </label>
+                    <p class="setting-hint">提前把下一首缓存到本地，切歌时几乎不用再等缓冲。</p>
                 </div>
             </section>
 
@@ -442,6 +486,17 @@
 
             <section id="settings-panel-cookies" class="settings-tab-panel" role="tabpanel" aria-labelledby="settings-tab-cookies" data-settings-panel="cookies" hidden>
                 <p class="settings-panel-hint">Cookie 只保存在当前服务器的配置库中。平台登录后通常可获得更完整的音质和歌单信息。</p>
+                <div class="cookie-health-card">
+                    <div class="cookie-health-head">
+                        <strong>Cookie 体检</strong>
+                        <button type="button" class="btn-pill cookie-health-refresh" onclick="refreshCookieHealth()">
+                            <i class="fa-solid fa-stethoscope" aria-hidden="true"></i> 重新体检
+                        </button>
+                    </div>
+                    <div id="cookie-health-list" class="cookie-health-list">
+                        <p class="cookie-health-empty">还没有体检过，点「重新体检」实测一次各平台延迟。</p>
+                    </div>
+                </div>
                 <div class="cookie-capture-guide">
                     <strong>手动获取 Cookie：</strong>先在新标签页登录下方平台，按 <kbd>F12</kbd> 打开开发者工具并切到“网络”，刷新页面后选择同域请求，在“请求标头”中复制完整的 <code>Cookie</code> 值。只粘贴冒号后的值，不要带 <code>Cookie:</code> 前缀。
                 </div>
@@ -464,6 +519,9 @@
                             <button type="button" class="cookie-qr-btn" onclick="startQRLogin('{{$source}}')"><i class="fa-solid fa-qrcode"></i> 扫码</button>
                             {{ end }}
                             {{ end }}
+                            <button type="button" class="cookie-qr-btn cookie-login-btn" onclick="openCookieLogin('{{$source}}')" title="在应用内打开登录窗口，登录成功后自动保存 Cookie">
+                                <i class="fa-solid fa-window-maximize" aria-hidden="true"></i> 内置登录
+                            </button>
                         </div>
                         {{ with index $.CookieCaptureHints $source }}
                         <p id="cookie-hint-{{$source}}" class="setting-hint cookie-source-hint">
@@ -595,9 +653,11 @@
         </div>
         <div class="modal-body">
             <span id="updateCheckStatus" class="setting-inline-status"></span>
+            <div id="appUpdateNotes" class="app-update-notes" hidden></div>
             <div class="update-modal-actions">
                 <button type="button" class="btn-pill btn-pill-dl" onclick="closeUpdateModal()">关闭</button>
-                <button type="button" id="appUpdateOpenRepoBtn" class="btn-pill btn-pill-primary" onclick="openLatestUpdatePage('release')"><i class="fa-solid fa-arrow-up-right-from-square"></i> 打开发布页</button>
+                <button type="button" id="appUpdateInstallBtn" class="btn-pill btn-pill-primary" onclick="installAppUpdate()"><i class="fa-solid fa-cloud-arrow-down"></i> 一键升级</button>
+                <button type="button" id="appUpdateOpenRepoBtn" class="btn-pill" onclick="openLatestUpdatePage('release')"><i class="fa-solid fa-arrow-up-right-from-square"></i> 打开发布页</button>
             </div>
         </div>
     </div>
@@ -784,6 +844,7 @@
                         <select id="download-queue-filter" onchange="downloadQueueFilter=this.value;loadDownloadQueue(1)"><option value="">全部</option><option value="active">等待与下载中</option><option value="success">成功</option><option value="skipped">跳过</option><option value="failed">失败</option><option value="canceled">已取消</option></select>
                     </div>
                     <div class="utility-modal-actions queue-toolbar-actions">
+                        <button type="button" id="downloadRetryFailedBtn" class="btn-pill" onclick="retryFailedDownloads()" title="把失败和已取消的任务重新排到队尾"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> 全部重试</button>
                         <button type="button" class="btn-pill queue-refresh" onclick="loadDownloadQueue()"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> 刷新</button>
                         <button type="button" class="btn-pill btn-pill-danger" onclick="clearDownloadQueue()"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> 清空任务</button>
                     </div>

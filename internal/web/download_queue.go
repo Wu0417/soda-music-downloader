@@ -83,6 +83,21 @@ func RegisterDownloadQueueRoutes(api *gin.RouterGroup, queue *core.DownloadQueue
 		}
 		c.JSON(http.StatusAccepted, gin.H{"added": added, "existing": len(inputs) - added})
 	})
+	api.POST("/api/downloads/queue/retry-failed", func(c *gin.Context) {
+		if !allowSameOriginWrite(c) {
+			c.JSON(403, gin.H{"error": "forbidden"})
+			return
+		}
+		if !requireLocalDownloadAuth(c) {
+			return
+		}
+		count, err := queue.RetryFailed()
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(200, gin.H{"status": "ok", "retried": count})
+	})
 	api.DELETE("/api/downloads/queue", func(c *gin.Context) {
 		if !allowSameOriginWrite(c) {
 			c.JSON(403, gin.H{"error": "forbidden"})

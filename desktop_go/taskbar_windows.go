@@ -33,6 +33,11 @@ const (
 	wmNCDestroy uint32 = 0x0082
 	wmApp       uint32 = 0x8000
 
+	tbpfNoProgress    uint32 = 0x0
+	tbpfIndeterminate uint32 = 0x1
+	tbpfNormal        uint32 = 0x2
+	tbpfError         uint32 = 0x4
+
 	taskbarToolbarSubclassID = 0xE001
 	taskbarToolbarInitMsg    = wmApp + 0x421
 )
@@ -294,6 +299,34 @@ func (t *taskbarToolbar) playbackState() (bool, bool) {
 	t.stateMu.Lock()
 	defer t.stateMu.Unlock()
 	return t.hasTracks, t.playing
+}
+
+// 任务栏进度条（ITaskbarList3::SetProgressValue / SetProgressState）。
+// 方法序号 9 = SetProgressValue(hwnd, completed, total)，10 = SetProgressState(hwnd, flags)。
+func (t *taskbarToolbar) applyProgress(active bool, percent int) {
+	if t.closed.Load() {
+		return
+	}
+	t.webview.Dispatch(func() {
+		if t.closed.Load() {
+			return
+		}
+		if t.com == nil {
+			if err := t.createTaskbarList(); err != nil {
+				return
+			}
+		}
+		if !active {
+			_ = t.callTaskbar(10, t.hwnd, uintptr(tbpfNoProgress))
+			return
+		}
+		if percent < 0 {
+			_ = t.callTaskbar(10, t.hwnd, uintptr(tbpfIndeterminate))
+			return
+		}
+		_ = t.callTaskbar(10, t.hwnd, uintptr(tbpfNormal))
+		_ = t.callTaskbar(9, t.hwnd, uintptr(percent), uintptr(100))
+	})
 }
 
 func (t *taskbarToolbar) updateButtons() {

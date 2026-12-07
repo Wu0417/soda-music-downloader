@@ -10,8 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/guohuiyuan/music-lib/model"
@@ -188,6 +188,7 @@ func qqMusicuFallbackSearch(keyword string, searchType int) (json.RawMessage, er
 	}
 	return nil, lastErr
 }
+
 // searchQQFallback 是 QQ 歌曲搜索的兜底实现。
 func searchQQFallback(keyword string) ([]model.Song, error) {
 	if cached, ok := qqCacheGet(keyword); ok {
