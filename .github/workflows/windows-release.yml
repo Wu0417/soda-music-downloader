@@ -103,11 +103,8 @@ jobs:
           $name = "Soda-Music-Downloader-$tag"
           $zip = "$name-win64.zip"
           if (Test-Path $zip) { Remove-Item $zip -Force }
-          Push-Location 'portable'
-          tar -a -c -f "..\$zip" $name
-          $code = $LASTEXITCODE
-          Pop-Location
-          if ($code -ne 0) { Write-Host "tar exit $code"; exit 1 }
+          Compress-Archive -Path "portable\$name" -DestinationPath $zip -CompressionLevel Optimal -Force
+          if (-not (Test-Path $zip)) { Write-Host 'zip missing'; exit 1 }
           $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
           Write-Host "zip ready: $zip ($mb MB)"
 
