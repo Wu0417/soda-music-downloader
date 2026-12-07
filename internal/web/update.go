@@ -50,6 +50,8 @@ type updateCheckResponse struct {
 	CurrentVersion  string        `json:"current_version"`
 	LatestVersion   string        `json:"latest_version"`
 	UpdateAvailable bool          `json:"update_available"`
+	VersionMatch    bool          `json:"version_match"`
+	StatusText      string        `json:"status_text"`
 	ReleaseName     string        `json:"release_name"`
 	ReleaseURL      string        `json:"release_url"`
 	DownloadURL     string        `json:"download_url"`
@@ -136,6 +138,19 @@ func checkLatestRelease(ctx context.Context, repoURL string, proxyEnabled bool, 
 	}
 	current := normalizeVersion(core.AppVersion)
 	updateAvailable := compareVersions(latest, current) > 0
+	// 与仓库版本是否一致：一致说明当前装的就是发布版，不一致（落后）才提示升级。
+	versionMatch := latest != "" && compareVersions(latest, current) == 0
+	statusText := ""
+	switch {
+	case latest == "":
+		statusText = "未能解析仓库版本号"
+	case updateAvailable:
+		statusText = fmt.Sprintf("发现新版本 v%s（当前 v%s）", latest, current)
+	case versionMatch:
+		statusText = fmt.Sprintf("已是最新版本 v%s，与仓库一致", current)
+	default:
+		statusText = fmt.Sprintf("当前 v%s 高于仓库版本 v%s（本地构建）", current, latest)
+	}
 
 	assets := make([]updateAsset, 0, len(release.Assets))
 	preferredIndex := preferredUpdateAssetIndex(release.Assets)
@@ -169,6 +184,8 @@ func checkLatestRelease(ctx context.Context, repoURL string, proxyEnabled bool, 
 		CurrentVersion:  current,
 		LatestVersion:   latest,
 		UpdateAvailable: updateAvailable,
+		VersionMatch:    versionMatch,
+		StatusText:      statusText,
 		ReleaseName:     strings.TrimSpace(release.Name),
 		ReleaseURL:      releaseURL,
 		DownloadURL:     downloadURL,
@@ -433,6 +450,15 @@ func updateAssetPreferenceScore(name string) int {
 		score += 15
 	}
 
+	// 桌面版主程序（Soda Music Downloader.exe）永远优先于命令行版（music-dl.exe）。
+	// 附件名在不同流水线里可能是空格、点号或下划线，这里先归一化再判断。
+	if isDesktopLikeAssetName(name) {
+		score += 45
+	}
+	if strings.Contains(name, "music-dl") || strings.Contains(name, "music_dl") {
+		score -= 25
+	}
+
 	osKey := runtime.GOOS
 	if osKey == "darwin" {
 		osKey = "mac"
@@ -459,6 +485,16 @@ func updateAssetPreferenceScore(name string) int {
 		score -= 10
 	}
 	return score
+}
+
+// isDesktopLikeAssetName 判断发布附件是不是桌面版主程序。
+// 兼容 "Soda Music Downloader.exe"、"Soda.Music.Downloader.exe" 等各种写法。
+func isDesktopLikeAssetName(name string) bool {
+	normalized := strings.NewReplacer(" ", "", ".", "", "-", "", "_", "").Replace(strings.ToLower(strings.TrimSpace(name)))
+	if !strings.HasSuffix(normalized, "exe") {
+		return false
+	}
+	return strings.Contains(normalized, "sodamusicdownloader") || strings.Contains(normalized, "downloader")
 }
 
 func currentExecutableName() string {

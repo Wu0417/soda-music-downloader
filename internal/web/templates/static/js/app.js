@@ -6709,9 +6709,9 @@ async function checkAppUpdate(options = {}) {
       throw new Error((payload && payload.error) || "检查更新失败");
     }
     if (status) {
-      status.textContent = payload.update_available
+      status.textContent = payload.status_text || (payload.update_available
         ? `发现新版本 v${payload.latest_version}`
-        : `已是最新版本 v${payload.current_version}`;
+        : `已是最新版本 v${payload.current_version}`);
       status.className = `setting-inline-status ${payload.update_available ? "success" : ""}`;
     }
     if (options.bannerOnly) {

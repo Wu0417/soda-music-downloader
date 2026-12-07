@@ -40,16 +40,29 @@ jobs:
           if (-not $tag.StartsWith("v")) { $tag = "${{ inputs.tag }}" }
           if (-not $tag.StartsWith("v")) { $tag = "v" + (Select-String -Path core/version.go -Pattern 'AppVersion = "([^"]+)"').Matches[0].Groups[1].Value }
           "tag=$tag" >> $env:GITHUB_OUTPUT
+          # 纯版本号（去掉 v），构建时注入 core.AppVersion，保证发布件自报 tag
+          $ver = $tag.TrimStart("v")
+          "ver=$ver" >> $env:GITHUB_OUTPUT
+          Write-Host "release version: $ver"
 
       - name: Build CLI
         env:
           CGO_ENABLED: '0'
-        run: go build -trimpath -ldflags="-s -w" -o music-dl.exe ./cmd/music-dl
+        run: go build -trimpath -ldflags="-X github.com/guohuiyuan/go-music-dl/core.AppVersion=${{ steps.ver.outputs.ver }} -s -w" -o music-dl.exe ./cmd/music-dl
 
       - name: Build Desktop
         env:
           CGO_ENABLED: '0'
-        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o "Soda Music Downloader.exe" ./desktop_go
+        run: go build -trimpath -ldflags="-H windowsgui -X github.com/guohuiyuan/go-music-dl/core.AppVersion=${{ steps.ver.outputs.ver }} -s -w" -o "Soda Music Downloader.exe" ./desktop_go
+
+      - name: Verify version stamp
+        shell: pwsh
+        run: |
+          $out = (& .\music-dl.exe --version 2>&1 | Out-String).Trim()
+          Write-Host $out
+          if ($out -notmatch [regex]::Escape("${{ steps.ver.outputs.ver }}")) {
+            throw "version stamp mismatch, expect ${{ steps.ver.outputs.ver }}: $out"
+          }
 
       - name: Build plugins
         env:
