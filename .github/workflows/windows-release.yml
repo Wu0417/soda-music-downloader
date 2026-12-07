@@ -95,19 +95,6 @@ jobs:
           if (Test-Path $app) { Write-Host 'unm deps ready' } else { Write-Host 'WARN: unm deps missing, start-unm.cmd 首次运行会自动安装' }
           exit 0
 
-      - name: Create zip
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $tag = "${{ steps.ver.outputs.tag }}"
-          $name = "Soda-Music-Downloader-$tag"
-          $zip = "$name-win64.zip"
-          if (Test-Path $zip) { Remove-Item $zip -Force }
-          Compress-Archive -Path "portable\$name" -DestinationPath $zip -CompressionLevel Optimal -Force
-          if (-not (Test-Path $zip)) { Write-Host 'zip missing'; exit 1 }
-          $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
-          Write-Host "zip ready: $zip ($mb MB)"
-
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
@@ -119,7 +106,6 @@ jobs:
           files: |
             music-dl.exe
             Soda Music Downloader.exe
-            Soda-Music-Downloader-${{ steps.ver.outputs.tag }}-win64.zip
 
       # 只保留最新一版：删掉除本次 tag 之外的所有 Release（含其附件），tag 保留便于追溯。
       - name: Prune old releases
