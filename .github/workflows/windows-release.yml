@@ -69,6 +69,8 @@ jobs:
             ## 下载
 
             - `Soda Music Downloader.exe`：桌面版，双击即用
-            - `music-dl.exe`：命令行 / 服务端版本          files: |
+            - `music-dl.exe`：命令行 / 服务端版本
+
+          files: |
             music-dl.exe
             Soda Music Downloader.exe
