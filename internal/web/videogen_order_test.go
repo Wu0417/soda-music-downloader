@@ -68,7 +68,7 @@ func TestVideogenKaraokeColorsMatchPlaybackLyrics(t *testing.T) {
 		`resolvedKaraokeAccentColor`,
 		`--lyric-highlight-color`,
 		`karaokeStrokeText(lineText, x, y, layout.lineHeight, baseColor, resolvedKaraokeAccentColor(), alpha)`,
-		`const blockAlpha = isCurrent ? 1 : 0.72`,
+		`const blockAlpha = isCurrent ? 1 : 0.5`,
 		`karaokeTextColor`,
 	} {
 		if !strings.Contains(js, want) {
@@ -81,9 +81,9 @@ func TestVideogenKaraokeColorsMatchPlaybackLyrics(t *testing.T) {
 		".vg-line-orig",
 		".vg-line-roma",
 		".vg-line-trans",
-		"--karaoke-base-color: #ffffff",
-		"color: #ffffff",
-		"-1px -1px 0 var(--primary-color)",
+		"--karaoke-base-color: #fff",
+		"color: #fff",
+		"rgba(235,235,245,0.4)",
 	} {
 		if !strings.Contains(css, want) {
 			t.Fatalf("videogen.css missing playback-matched karaoke color %q", want)

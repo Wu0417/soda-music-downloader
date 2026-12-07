@@ -362,41 +362,26 @@
                     return /^#[0-9a-f]{6}$/i.test(cssColor) ? cssColor : karaokeAccentColor;
                 };
                 const karaokeStrokeText = (text, x, y, lineHeight, fillColor, strokeColor, alpha) => {
+                    // iOS 风格：不描边，靠明度与字重区分层次
                     ctx.save();
                     ctx.globalAlpha = alpha;
-                    ctx.lineJoin = "round";
-                    ctx.lineWidth = Math.max(2, lineHeight * 0.08);
-                    ctx.strokeStyle = strokeColor;
                     ctx.fillStyle = fillColor;
-                    ctx.strokeText(text, x, y);
                     ctx.fillText(text, x, y);
                     ctx.restore();
                 };
 
                 const drawKaraokeWordLine = (words, x, y, lineHeight, nowMs, baseColor, fillColor, alpha) => {
-                    ctx.lineJoin = "round"; // 确保边缘绝对圆润无尖刺
-                    ctx.lineWidth = Math.max(3, lineHeight * 0.12); // 稍微加粗，还原图1厚实感
                     ctx.globalAlpha = alpha;
-                    const strokeSpill = ctx.lineWidth; // 计算边框向外溢出的安全区距离
-
                     let cursorX = x;
-                    
-                    // 第1层：先画一整句的【底层绿边】
-                    ctx.strokeStyle = resolvedKaraokeAccentColor();
-                    words.forEach((word) => {
-                        const text = String(word?.text || '');
-                        if (text) { ctx.strokeText(text, cursorX, y); cursorX += ctx.measureText(text).width; }
-                    });
 
-                    // 第2层：再画一整句的【底层白字】（字压在边上，内部绝对纯净无色块）
-                    cursorX = x;
-                    ctx.fillStyle = baseColor;
+                    // 第1层：未唱到，系统灰
+                    ctx.fillStyle = "rgba(235,235,245,0.4)";
                     words.forEach((word) => {
                         const text = String(word?.text || '');
                         if (text) { ctx.fillText(text, cursorX, y); cursorX += ctx.measureText(text).width; }
                     });
 
-                    // 高级裁剪层：精确切出当前的进度光束
+                    // 第2层：只裁剪出已唱到的区间
                     ctx.save();
                     ctx.beginPath();
                     cursorX = x;
@@ -405,27 +390,17 @@
                         if (!text) return;
                         const width = ctx.measureText(text).width;
                         const progress = lyricProgressWorker(nowMs, Number(word.start || 0), Number(word.end || 0));
-                        
                         if (progress > 0) {
-                            // 核心修复：100%时刻意放宽右侧裁剪区，且向左延伸防止切掉首字描边
-                            const clipRight = progress === 1 ? width + strokeSpill : width * progress;
-                            ctx.rect(cursorX - strokeSpill, y - lineHeight, strokeSpill + clipRight, lineHeight * 2);
+                            const clipRight = progress === 1 ? width + 2 : width * progress;
+                            ctx.rect(cursorX - 2, y - lineHeight, clipRight + 2, lineHeight * 2);
                         }
                         cursorX += width;
                     });
                     ctx.clip();
 
-                    // 第3层：在进度裁剪区内画【高亮白边】
+                    // 第3层：已唱到，纯白
                     cursorX = x;
-                    ctx.strokeStyle = karaokeTextColor;
-                    words.forEach((word) => {
-                        const text = String(word?.text || '');
-                        if (text) { ctx.strokeText(text, cursorX, y); cursorX += ctx.measureText(text).width; }
-                    });
-
-                    // 第4层：在进度裁剪区内画【高亮绿字】
-                    cursorX = x;
-                    ctx.fillStyle = fillColor;
+                    ctx.fillStyle = karaokeTextColor;
                     words.forEach((word) => {
                         const text = String(word?.text || '');
                         if (text) { ctx.fillText(text, cursorX, y); cursorX += ctx.measureText(text).width; }
@@ -503,7 +478,7 @@
                 };
 
                 const drawKaraokeLyrics = (timeMs, lx, baseLy, maxWidth) => {
-                    const karaokeFillColor = resolvedKaraokeAccentColor();
+                    const karaokeFillColor = karaokeTextColor;
                     const createLineLayout = (line, font, lineHeight, useWordProgress) => {
                         if (!line?.text) {
                             return { useWordProgress: false, wordLines: [], textLines: [], lineHeight, height: 0 };
@@ -563,7 +538,7 @@
                         if (!orig) continue;
 
                         const isCurrent = offset === 0;
-                        const blockAlpha = isCurrent ? 1 : 0.72;
+                        const blockAlpha = isCurrent ? 1 : 0.5;
                         const origFont = isCurrent ? "bold 40px sans-serif" : "700 28px sans-serif";
                         const origLineHeight = isCurrent ? 52 : 38;
                         const subGap = isCurrent ? 10 : 8;
