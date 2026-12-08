@@ -96,4 +96,4 @@ require (
 	modernc.org/sqlite v1.46.1 // indirect
 )
 
-replace github.com/guohuiyuan/music-lib => ../music-lib-fork
+replace github.com/guohuiyuan/music-lib => ./third_party/music-lib-fork
