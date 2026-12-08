@@ -1,11 +1,24 @@
 ﻿Soda Music Downloader v1.3.0
 
 运行：双击 "Soda Music Downloader.exe"
+无需安装，解压即用；本机音源和本机服务都能直接用，不必先装 Node.js。
 
 目录说明：
-  plugins\          音源插件（酷我直链 / audius / itunes）
-  node-unm\         网易云 UNM 解锁服务（需要本机安装 Node.js）
-  node-src\         本机源服务：酷我 / 酷狗 / 咪咕（需要本机安装 Node.js）
+  plugins\          音源插件
+                      - lxkuwo / audius / itunes：独立可执行插件
+                      - lx-fish / lx-suyin / lx-qingliang 等：落雪 LX 音源适配
+  runtime\node.exe  随包自带的 Node 运行时（插件和本机服务共用这一份）
+  node-src\         本机源服务：酷我 / 酷狗 / 咪咕 的搜索与直链
+  node-unm\         网易云 UNM 解锁服务（首次启动自动装依赖；失败时手动运行 start-unm.cmd）
 
-两个本机服务默认随程序启动、懒人模式运行时也会自动拉起，
-也可以在「系统设置 → 平台 Cookie」底部手动启动或暂停。
+两个本机服务：
+  不用手动装 Node.js，程序会用 runtime\node.exe 启动；
+  默认随程序启动，懒人模式运行时也会自动拉起，
+  也可以在「系统设置 → 平台 Cookie」底部手动「启动服务 / 暂停服务」。
+
+读自己平台上的歌单需要登录：
+  在「系统设置 → 平台 Cookie」里点对应平台的登录按钮，
+  登录后即可读取自己的歌单与收藏。
+
+检查更新：
+  直接读仓库最新的 Release，并明确告诉你当前版本是否与仓库一致。
