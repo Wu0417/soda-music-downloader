@@ -23,6 +23,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 同名旧发布先删掉（tag 保留），保证重发同一版本时附件能干净覆盖。
+      - name: Delete existing release
+        if: startsWith(github.ref_name, 'v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "deleting existing release $env:GITHUB_REF_NAME"
+            gh release delete $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --yes --cleanup-tag=false
+          } else {
+            Write-Host "no existing release for $env:GITHUB_REF_NAME"
+          }
+          exit 0
+
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
