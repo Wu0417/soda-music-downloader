@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -248,6 +249,19 @@ func nodeExecutable() (string, bool) {
 	if custom := strings.TrimSpace(os.Getenv("SODA_NODE")); custom != "" {
 		if _, err := os.Stat(custom); err == nil {
 			return custom, true
+		}
+	}
+	// 优先使用随包自带的运行时（runtime/node.exe 或同目录 node.exe），
+	// 这样用户解压即用，不必先装 Node.js。
+	if exePath, exeErr := os.Executable(); exeErr == nil {
+		base := filepath.Dir(exePath)
+		for _, candidate := range []string{
+			filepath.Join(base, "runtime", "node.exe"),
+			filepath.Join(base, "node.exe"),
+		} {
+			if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
+				return candidate, true
+			}
 		}
 	}
 	path, err := exec.LookPath("node")

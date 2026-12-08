@@ -1,0 +1,1 @@
+{"id":"lxfish","name": "Fish 音乐（LX·网易/QQ/酷我/酷狗/咪咕）","author":"LX 音源适配垫片","homepage":"https://github.com/Wu0417/soda-music-downloader","command":["node.exe","lx-shim.js","source.js","kw","search.js","kw"],"timeout_ms":15000,"enabled":true,"platform": "netease,qq,kuwo,kugou,migu"}

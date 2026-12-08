@@ -83,15 +83,41 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
           $pkg = "portable\$name"
-          New-Item -ItemType Directory -Force -Path "$pkg\plugins", "$pkg\node-src", "$pkg\node-unm" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$pkg\plugins", "$pkg\node-src", "$pkg\node-unm", "$pkg\runtime" | Out-Null
           Copy-Item 'Soda Music Downloader.exe' $pkg -Force
           Copy-Item 'music-dl.exe' $pkg -Force
           Copy-Item 'packaging\app.ico' $pkg -Force
           Get-ChildItem 'packaging' -Filter '*.txt' -File | Copy-Item -Destination $pkg -Force
           Copy-Item 'plugins\*' "$pkg\plugins" -Recurse -Force
+          # LX 音源插件（JS 形态）随包；主程序启动时会把 runtime\node.exe 链接进各插件目录
+          Copy-Item 'packaging\plugins\*' "$pkg\plugins" -Recurse -Force
           Copy-Item 'packaging\node-src\*' "$pkg\node-src" -Recurse -Force
           Copy-Item 'packaging\node-unm\*' "$pkg\node-unm" -Recurse -Force
           Get-ChildItem $pkg | Select-Object Name | Out-String | Write-Host
+
+      # 包内只带一份 Node 运行时（runtime\node.exe），启动时由主程序硬链接到
+      # 各插件目录，避免每个插件各囤一份 80MB。
+      - name: Bundle Node runtime
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = 'v22.23.2'
+          $url = "https://nodejs.org/dist/$ver/node-$ver-win-x64.zip"
+          Write-Host "download $url"
+          try {
+            Invoke-WebRequest -Uri $url -OutFile node-runtime.zip -TimeoutSec 300
+          } catch {
+            $mirror = "https://npmmirror.com/mirrors/node/$ver/node-$ver-win-x64.zip"
+            Write-Host "fallback $mirror"
+            Invoke-WebRequest -Uri $mirror -OutFile node-runtime.zip -TimeoutSec 300
+          }
+          Expand-Archive node-runtime.zip -DestinationPath node-tmp -Force
+          $nodeExe = Get-ChildItem node-tmp -Recurse -Filter node.exe | Select-Object -First 1
+          if (-not $nodeExe) { throw 'node.exe not found in runtime package' }
+          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path "portable\$name\runtime" | Out-Null
+          Copy-Item $nodeExe.FullName "portable\$name\runtime\node.exe" -Force
+          & "portable\$name\runtime\node.exe" -v
 
       - name: Install UNM node deps
         shell: pwsh
@@ -108,6 +134,31 @@ jobs:
           if (Test-Path $app) { Write-Host 'unm deps ready' } else { Write-Host 'WARN: unm deps missing, start-unm.cmd 首次运行会自动安装' }
           exit 0
 
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $pkg = "portable\$name"
+          $zip = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}-win64.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          $zipAbs = Join-Path (Get-Location) $zip
+          $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
+          Push-Location $pkg
+          try {
+            if (Test-Path $sevenZip) {
+              & $sevenZip a -tzip -mx=5 $zipAbs "*" | Select-Object -Last 3
+              if ($LASTEXITCODE -ne 0) { throw "7z failed: $LASTEXITCODE" }
+            } else {
+              Compress-Archive -Path "*" -DestinationPath $zipAbs -CompressionLevel Optimal -Force
+            }
+          } finally {
+            Pop-Location
+          }
+          $len = (Get-Item $zip).Length
+          Write-Host "zip size: $([math]::Round($len/1MB,1)) MB"
+          if ($len -lt 20MB) { throw "zip too small, packaging likely incomplete" }
+
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
@@ -119,6 +170,7 @@ jobs:
           files: |
             music-dl.exe
             Soda Music Downloader.exe
+            Soda-Music-Downloader-${{ steps.ver.outputs.tag }}-win64.zip
 
       # 只保留最新一版：删掉除本次 tag 之外的所有 Release（含其附件），tag 保留便于追溯。
       - name: Prune old releases

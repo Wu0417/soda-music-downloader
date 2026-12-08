@@ -1,0 +1,1 @@
+{"id":"lxfeidao","name": "非常刀（LX·QQ/网易/酷我/酷狗/咪咕）","author":"LX 音源适配垫片","homepage":"https://github.com/Wu0417/soda-music-downloader","command":["node.exe","lx-shim.js","source.js","kw"],"timeout_ms":15000,"enabled":true,"platform": "netease,qq,kuwo,kugou,migu"}

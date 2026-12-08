@@ -1,0 +1,1 @@
+{"id":"lxchangqing","name":"长青（LX·酷我·上游已挂）","author":"LX 音源适配垫片","homepage":"https://github.com/Wu0417/soda-music-downloader","command":["node.exe","lx-shim.js","source.js","kw","search.js","kw"],"timeout_ms":15000,"enabled":false}

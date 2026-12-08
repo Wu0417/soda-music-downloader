@@ -1,0 +1,1 @@
+{"id":"lxqingliang","name": "轻量（LX·QQ/网易/酷狗/酷我/咪咕）","author":"LX 音源适配垫片","homepage":"https://github.com/Wu0417/soda-music-downloader","command":["node.exe","lx-shim.js","source.js","kw","search.js","kw"],"timeout_ms":15000,"enabled":true,"platform": "qq,netease,kugou,kuwo,migu"}

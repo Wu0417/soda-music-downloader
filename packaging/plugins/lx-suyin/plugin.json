@@ -1,0 +1,1 @@
+{"id":"suyin","name": "溯音（LX·酷我/咪咕/QQ/网易）","author":"LX 音源适配垫片","homepage":"https://github.com/Wu0417/soda-music-downloader","command":["node.exe","lx-shim.js","source.js","kw"],"timeout_ms":15000,"enabled":true,"platform": "kuwo,migu,qq,netease"}
