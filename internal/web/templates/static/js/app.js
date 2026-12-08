@@ -620,6 +620,14 @@ function orderedAudioQualitySources() {
     .split(",")
     .map((source) => source.trim().toLowerCase())
     .filter(Boolean);
+  // LX 音源插件的音质由音源脚本自己决定，跟平台 Cookie 无关，
+  // 这里不再列它们的「当前 Cookie 无可用音质」行（点下载时单独选）。
+  const pluginSources = new Set(
+    String(container?.dataset.pluginSources || "")
+      .split(",")
+      .map((source) => source.trim().toLowerCase())
+      .filter(Boolean),
+  );
   const candidates = [
     ...configured,
     ...AUDIO_QUALITY_SOURCES,
@@ -631,6 +639,7 @@ function orderedAudioQualitySources() {
     if (
       !source ||
       seen.has(source) ||
+      pluginSources.has(source) ||
       source === LOCAL_MUSIC_SOURCE ||
       source === LEGACY_LOCAL_MUSIC_SOURCE
     ) {
@@ -2453,6 +2462,293 @@ function lyricURLsForSong(song) {
 
 window.buildLyricRequestURL = buildLyricRequestURL;
 window.lyricURLsForSong = lyricURLsForSong;
+
+/* ===== 音质选择器：只在点「下载 / 保存到本地目录」时才出现 ===== */
+const qualityPickerCache = new Map();
+let qualityPickerHost = null;
+
+function closeQualityPicker() {
+  if (qualityPickerHost && qualityPickerHost.parentNode) {
+    qualityPickerHost.parentNode.removeChild(qualityPickerHost);
+  }
+  qualityPickerHost = null;
+}
+
+function songDatasetFromCard(card) {
+  const ds = (card && card.dataset) || {};
+  return {
+    id: ds.id || "",
+    source: ds.source || "",
+    name: ds.name || "",
+    artist: ds.artist || "",
+    album: ds.album || "",
+    cover: ds.cover || "",
+    extra: ds.extra || "",
+    duration: ds.duration || "",
+  };
+}
+
+async function loadSongQualityOptions(ds) {
+  const key = [ds.source, ds.id, ds.extra, ds.duration].join("|");
+  if (qualityPickerCache.has(key)) return qualityPickerCache.get(key);
+  const params = new URLSearchParams();
+  params.set("source", ds.source);
+  params.set("id", ds.id);
+  params.set("name", ds.name);
+  params.set("artist", ds.artist);
+  params.set("album", ds.album);
+  if (ds.duration) params.set("duration", ds.duration);
+  if (ds.extra) params.set("extra", ds.extra);
+  let payload = null;
+  try {
+    const response = await fetch(`${API_ROOT}/qualities?${params.toString()}`, {
+      headers: { Accept: "application/json" },
+    });
+    payload = await response.json().catch(() => null);
+  } catch (_) {
+    payload = null;
+  }
+  const options = Array.isArray(payload && payload.options) ? payload.options : [];
+  const result = {
+    options,
+    default: (payload && payload.default) || (options[0] && options[0].value) || "",
+    error: (payload && payload.error) || "",
+  };
+  // 只有拿到清单才缓存，失败时下次点击还会重试。
+  if (options.length) qualityPickerCache.set(key, result);
+  return result;
+}
+
+function qualityDownloadURL(ds, quality) {
+  const url = buildDownloadURL(
+    ds.id, ds.source, ds.name, ds.artist, ds.album, ds.cover, ds.extra,
+  );
+  if (!quality) return url;
+  return `${url}&quality=${encodeURIComponent(quality)}`;
+}
+
+async function runQualityDownload(ds, quality, intent, fallbackURL) {
+  let url = "";
+  if (ds && ds.source && ds.id) {
+    url = qualityDownloadURL(ds, quality);
+  } else {
+    url = fallbackURL || "";
+    if (url && quality) {
+      url += `&quality=${encodeURIComponent(quality)}`;
+    }
+  }
+  if (!url) return;
+  if (intent === "browser") {
+    window.open(url, "_blank", "noopener");
+    return;
+  }
+  try {
+    const result = await requestLocalDownload(url);
+    showToast(
+      "已保存到本地目录",
+      result.path || result.filename || "已开始保存",
+      "success",
+      downloadNoticeDuration(),
+    );
+  } catch (error) {
+    showToast("保存失败", error.message || "请稍后重试", "error", downloadNoticeDuration());
+  }
+}
+
+function formatQualitySize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return "";
+  const mb = n / (1024 * 1024);
+  const text = mb >= 10 ? mb.toFixed(1) : mb.toFixed(2);
+  return `约 ${text} MB`;
+}
+
+function qualityOptionMeta(option) {
+  const parts = [];
+  if (option.detail) parts.push(String(option.detail));
+  if (option.bitrate) parts.push(`${option.bitrate} kbps`);
+  const size = formatQualitySize(option.size);
+  if (size) parts.push(size);
+  return parts.join(" · ");
+}
+
+function qualityFallbackOption() {
+  return {
+    value: "",
+    label: "源默认音质",
+    detail: "该源没有声明音质档位，按源默认音质下载",
+  };
+}
+
+function downloadDatasetFromLink(link, ds) {
+  if (ds && ds.id && ds.source) return ds;
+  try {
+    const url = new URL(link.href, window.location.origin);
+    return {
+      id: url.searchParams.get("id") || "",
+      source: url.searchParams.get("source") || "",
+      name: ds?.name || url.searchParams.get("name") || "",
+      artist: ds?.artist || url.searchParams.get("artist") || "",
+      album: ds?.album || url.searchParams.get("album") || "",
+      cover: ds?.cover || url.searchParams.get("cover") || "",
+      extra: ds?.extra || url.searchParams.get("extra") || "",
+    };
+  } catch (_) {
+    return ds;
+  }
+}
+
+// 音源没识别出档位：不编造音质，只说明情况并让用户决定是否仍按默认音质下载。
+function openQualityUnavailable(ds, intent, payload) {
+  const host = document.createElement("div");
+  host.className = "quality-picker-overlay";
+  host.style.cssText =
+    "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);padding:16px;";
+  const panel = document.createElement("div");
+  panel.style.cssText =
+    "width:min(400px,100%);background:#fff;border-radius:16px;padding:18px;box-shadow:0 24px 60px rgba(15,23,42,.28);font-size:14px;";
+  const intentLabel = intent === "browser" ? "浏览器下载" : "保存到本地目录";
+  panel.innerHTML = `
+    <div style="font-size:15px;font-weight:700;margin-bottom:6px;">该源没有可用音质信息</div>
+    <div style="color:#64748b;font-size:12px;line-height:1.6;">${escapeHTML(ds.name || "该歌曲")}${ds.artist ? " · " + escapeHTML(ds.artist) : ""}｜音源没有返回这一首的可用档位（未识别的档位不展示）。仍可${escapeHTML(intentLabel)}，音质由源自行决定。</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+      <button type="button" data-action="cancel" style="border:0;background:transparent;color:#64748b;font-size:13px;cursor:pointer;padding:7px 10px;">取消</button>
+      <button type="button" data-action="default" style="border:0;border-radius:10px;background:#2563eb;color:#fff;padding:8px 12px;font-size:13px;cursor:pointer;">仍要下载</button>
+    </div>`;
+  panel.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    if (button.dataset.action === "cancel") {
+      closeQualityPicker();
+      return;
+    }
+    closeQualityPicker();
+    await runQualityDownload(ds, "", intent, payload.fallbackURL);
+  });
+  host.addEventListener("click", (event) => {
+    if (event.target === host) closeQualityPicker();
+  });
+  host.appendChild(panel);
+  document.body.appendChild(host);
+  qualityPickerHost = host;
+}
+
+function openQualityPicker(ds, intent, payload) {
+  closeQualityPicker();
+  const options = Array.isArray(payload.options) ? payload.options : [];
+  if (!options.length) {
+    openQualityUnavailable(ds, intent, payload);
+    return;
+  }
+  const host = document.createElement("div");
+  host.className = "quality-picker-overlay";
+  host.style.cssText =
+    "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);padding:16px;";
+  const panel = document.createElement("div");
+  panel.style.cssText =
+    "width:min(440px,100%);max-height:80vh;overflow:auto;background:#fff;border-radius:16px;padding:18px 18px 12px;box-shadow:0 24px 60px rgba(15,23,42,.28);font-size:14px;";
+  const defaultLabel = (() => {
+    const hit = options.find((item) => item.value === payload.default);
+    return (hit || options[0]).label;
+  })();
+  const intentLabel = intent === "browser" ? "浏览器下载" : "保存到本地目录";
+  const rows = options
+    .map((option) => {
+      const isDefault = option.value === payload.default;
+      const badge = isDefault
+        ? '<span style="margin-left:6px;font-size:12px;color:#2563eb;background:#eff6ff;border-radius:999px;padding:1px 8px;">默认</span>'
+        : "";
+      const meta = qualityOptionMeta(option);
+      const detail = meta
+        ? `<div style="font-size:12px;color:#94a3b8;margin-top:2px;">${escapeHTML(meta)}</div>`
+        : "";
+      return `<div role="button" tabindex="0" data-quality="${escapeHTML(option.value)}" class="quality-picker-row"
+        style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 10px;margin:0 -10px;border-radius:10px;border-bottom:1px solid #f1f5f9;cursor:pointer;">
+        <div style="min-width:0;">
+          <span style="font-weight:600;">${escapeHTML(option.label)}</span>${badge}${detail}
+        </div>
+        <div style="flex:0 0 auto;color:#2563eb;font-size:13px;white-space:nowrap;">选择此档 ›</div>
+      </div>`;
+    })
+    .join("");
+  panel.innerHTML = `
+    <div style="font-size:15px;font-weight:700;margin-bottom:2px;">请选择下载音质</div>
+    <div style="color:#64748b;font-size:12px;margin-bottom:10px;">${escapeHTML(ds.name || "该歌曲")}${ds.artist ? " · " + escapeHTML(ds.artist) : ""}｜本次为${escapeHTML(intentLabel)}，选中后立即开始下载；不选则按「${escapeHTML(defaultLabel)}」下载</div>
+    <div data-rows>${rows}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;">
+      <button type="button" data-action="default" style="border:0;border-radius:10px;background:#2563eb;color:#fff;padding:8px 12px;font-size:13px;cursor:pointer;">用「${escapeHTML(defaultLabel)}」下载</button>
+      <button type="button" data-action="cancel" style="border:0;background:transparent;color:#64748b;font-size:13px;cursor:pointer;padding:6px 8px;">取消</button>
+    </div>`;
+  const pick = async (quality) => {
+    closeQualityPicker();
+    await runQualityDownload(ds, quality, intent, payload.fallbackURL);
+  };
+  panel.addEventListener("mouseover", (event) => {
+    const row = event.target.closest(".quality-picker-row");
+    if (row) row.style.background = "#f8fafc";
+  });
+  panel.addEventListener("mouseout", (event) => {
+    const row = event.target.closest(".quality-picker-row");
+    if (row) row.style.background = "transparent";
+  });
+  panel.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (button) {
+      if (button.dataset.action === "cancel") {
+        closeQualityPicker();
+        return;
+      }
+      pick(payload.default || "");
+      return;
+    }
+    const row = event.target.closest(".quality-picker-row");
+    if (!row) return;
+    pick(row.dataset.quality || "");
+  });
+  host.addEventListener("click", (event) => {
+    if (event.target === host) closeQualityPicker();
+  });
+  host.appendChild(panel);
+  document.body.appendChild(host);
+  qualityPickerHost = host;
+}
+
+// 点下载先问音质：无论几档都弹选择框，选中档位才真正开始下载。
+async function interceptQualityPick(link, intent) {
+  const card = link.closest(".song-card");
+  const ds = downloadDatasetFromLink(link, songDatasetFromCard(card));
+  if (!ds || !ds.source || !ds.id) {
+    openQualityPicker(ds || { name: "" }, intent, {
+      options: [],
+      default: "",
+      fallbackURL: link.href,
+    });
+    return true;
+  }
+  const payload = await loadSongQualityOptions(ds);
+  payload.fallbackURL = link.href;
+  openQualityPicker(ds, intent, payload);
+  return true;
+}
+
+document.addEventListener(
+  "click",
+  async (event) => {
+    const browserLink = event.target.closest(".btn-browser-download");
+    if (browserLink) {
+      event.preventDefault();
+      event.stopPropagation();
+      await interceptQualityPick(browserLink, "browser");
+      return;
+    }
+    const saveLink = event.target.closest(".btn-download");
+    if (!saveLink) return;
+    event.preventDefault();
+    event.stopPropagation();
+    await interceptQualityPick(saveLink, "save");
+  },
+  true,
+);
 
 function updateDownloadButton(link) {
   if (!link) return;
@@ -8374,6 +8670,22 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+// 返回上一级：优先回浏览器上一页（详情页 → 搜索列表），没有历史就回首页。
+function goBackLevel() {
+  const referrer = document.referrer || "";
+  let sameOrigin = false;
+  try {
+    sameOrigin = referrer ? new URL(referrer).origin === window.location.origin : false;
+  } catch (_) {
+    sameOrigin = false;
+  }
+  if (sameOrigin || window.history.length > 1) {
+    window.history.back();
+    return;
+  }
+  window.location.href = `${API_ROOT}/`;
+}
+
 function findSongCardById(songId) {
   if (!songId) return null;
   const targetId = String(songId);
@@ -8391,7 +8703,11 @@ function findCurrentPlayingCard() {
 function syncCurrentTrackLocator() {
   const button = document.getElementById("locate-current-track");
   if (!button) return;
-  button.hidden = !findCurrentPlayingCard();
+  // 常驻显示：这首不在当前页时点一下会提示，不再直接藏起来。
+  button.hidden = false;
+  const hasCard = Boolean(findCurrentPlayingCard());
+  button.classList.toggle("is-idle", !hasCard);
+  button.title = hasCard ? "定位当前播放歌曲" : "当前歌曲不在本页";
 }
 
 function scrollToCurrentPlaying() {

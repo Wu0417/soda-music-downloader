@@ -389,6 +389,7 @@
                     <label>默认音质</label>
                     <div id="setting-audio-quality-sources" class="audio-quality-source-list"
                          data-source-order="{{range $index, $source := .AllSources}}{{if $index}},{{end}}{{$source}}{{end}}"
+                         data-plugin-sources="{{range $index, $source := .PluginSources}}{{if $index}},{{end}}{{$source}}{{end}}"
                          aria-describedby="setting-default-audio-quality-hint"></div>
                     <p id="setting-default-audio-quality-hint" class="setting-hint" style="margin-left: 0;">全部音质档位始终显示；灰色档位表示当前 Cookie 不可用。单曲缺少所选档位时会自动向下回退到可播放档位。</p>
                 </div>
@@ -574,7 +575,7 @@
                 </div>
 
                 <div class="cookie-list">
-                    {{ range $source := .AllSources }}
+                    {{ range $source := .CookieSources }}
                     {{ if ne $source "local" }}
                     <div class="cookie-item">
                         <label>{{ $source }}</label>
@@ -633,7 +634,7 @@
                                 <i class="fa-solid fa-power-off" aria-hidden="true"></i> 暂停服务
                             </button>
                         </div>
-                        <p class="setting-hint cookie-source-hint">不需要 Cookie。服务运行时，网易云会员 / 无版权曲目会自动改走它取流；程序启动时会自动拉起，这里可手动检查或重启。</p>
+                        <p class="setting-hint cookie-source-hint">不需要 Cookie。服务运行时，网易云会员 / 无版权曲目会自动改走它取流；程序不再自动拉起，需要用就点「启动服务」。</p>
                     </div>
                 </div>
 

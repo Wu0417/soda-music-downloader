@@ -77,6 +77,8 @@ func (m *CookieManager) Load() {
 }
 
 func (m *CookieManager) Save() {
+	// Cookie 变了，之前按旧身份合并出来的搜索结果不能再用。
+	InvalidateMergedSearchCache()
 	if err := ensureConfigDB(); err != nil {
 		return
 	}
@@ -150,6 +152,36 @@ type QRLoginCreateFunc func() (*model.QRLoginSession, error)
 type QRLoginCheckFunc func(string) (*model.QRLoginResult, error)
 type UserPlaylistsFunc func(page, limit int) ([]model.Playlist, error)
 
+// pluginUpstream returns the upstream platform declared by a plugin source.
+// Empty when absent, self-referencing, or pointing at another plugin (avoid recursion).
+func pluginUpstream(source string) string {
+	entry, ok := findPlugin(source)
+	if !ok {
+		return ""
+	}
+	platform := strings.ToLower(strings.TrimSpace(entry.Platform))
+	if platform == "" || platform == strings.ToLower(source) {
+		return ""
+	}
+	if _, isPlugin := findPlugin(platform); isPlugin {
+		return ""
+	}
+	return platform
+}
+
+// pluginSourcesWithUpstream lists plugin sources that declare an upstream platform,
+// so playlist/album pages can include them.
+func pluginSourcesWithUpstream() []string {
+	entries := ScanPlugins()
+	list := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Platform != "" {
+			list = append(list, entry.ID)
+		}
+	}
+	return list
+}
+
 func GetSearchFunc(source string) SearchFunc {
 	c := CM.Get(source)
 	switch source {
@@ -196,7 +228,7 @@ func GetSearchFunc(source string) SearchFunc {
 	default:
 		if plugin, ok := findPlugin(source); ok {
 			return func(keyword string) ([]model.Song, error) {
-				return pluginSearch(plugin, keyword)
+				return pluginMergedSearch(plugin, keyword)
 			}
 		}
 		return nil
@@ -238,6 +270,11 @@ func GetAlbumSearchFunc(source string) SearchPlaylistFunc {
 	case "spotify":
 		return spotify.New(c).SearchAlbum
 	default:
+		if platforms := pluginPlatforms(source); len(platforms) > 0 {
+			return func(keyword string) ([]model.Playlist, error) {
+				return mergePluginPlatformSearch(keyword, platforms, GetAlbumSearchFunc)
+			}
+		}
 		return nil
 	}
 }
@@ -272,6 +309,11 @@ func GetPlaylistSearchFunc(source string) SearchPlaylistFunc {
 	case "spotify":
 		return spotify.New(c).SearchPlaylist
 	default:
+		if platforms := pluginPlatforms(source); len(platforms) > 0 {
+			return func(keyword string) ([]model.Playlist, error) {
+				return mergePluginPlatformSearch(keyword, platforms, GetPlaylistSearchFunc)
+			}
+		}
 		return nil
 	}
 }
@@ -302,6 +344,11 @@ func GetAlbumDetailFunc(source string) func(string) ([]model.Song, error) {
 	case "spotify":
 		return spotify.New(c).GetAlbumSongs
 	default:
+		if platforms := pluginPlatforms(source); len(platforms) > 0 {
+			return func(id string) ([]model.Song, error) {
+				return mergePluginPlatformDetail(id, platforms, GetAlbumDetailFunc)
+			}
+		}
 		return nil
 	}
 }
@@ -336,6 +383,11 @@ func GetPlaylistDetailFunc(source string) func(string) ([]model.Song, error) {
 	case "spotify":
 		return spotify.New(c).GetPlaylistSongs
 	default:
+		if platforms := pluginPlatforms(source); len(platforms) > 0 {
+			return func(id string) ([]model.Song, error) {
+				return mergePluginPlatformDetail(id, platforms, GetPlaylistDetailFunc)
+			}
+		}
 		return nil
 	}
 }
@@ -1225,11 +1277,13 @@ func GetAllSourceNames() []string {
 }
 
 func GetPlaylistSourceNames() []string {
-	return []string{"netease", "qq", "kugou", "kuwo", "migu", "jamendo", "joox", "qianqian", "bilibili", "soda", "fivesing", "apple", "spotify"}
+	names := []string{"netease", "qq", "kugou", "kuwo", "migu", "jamendo", "joox", "qianqian", "bilibili", "soda", "fivesing", "apple", "spotify"}
+	return append(names, pluginSourcesWithUpstream()...)
 }
 
 func GetAlbumSourceNames() []string {
-	return []string{"netease", "qq", "kugou", "kuwo", "migu", "jamendo", "joox", "qianqian", "soda", "apple", "spotify"}
+	names := []string{"netease", "qq", "kugou", "kuwo", "migu", "jamendo", "joox", "qianqian", "soda", "apple", "spotify"}
+	return append(names, pluginSourcesWithUpstream()...)
 }
 
 func GetPlaylistCategorySourceNames() []string {

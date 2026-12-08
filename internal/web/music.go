@@ -24,6 +24,21 @@ import (
 	"github.com/guohuiyuan/music-lib/utils"
 )
 
+// upstreamHTTPClient 是所有下载/取流请求共用的客户端：
+// 复用连接池，避免每首歌都重新握手，连续下载和多段拖动明显更快。
+var upstreamHTTPClient = &http.Client{
+	Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		MaxIdleConns:          128,
+		MaxIdleConnsPerHost:   64,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		ForceAttemptHTTP2:     true,
+		DisableCompression:    true,
+	},
+}
+
 // searchDispatchTimeout 决定多平台并发搜索的整体等待上限：
 // 只选一个源时给足时间（有些平台本身就要几秒），多源时以最快返回为准。
 func searchDispatchTimeout(sourceCount int) time.Duration {
@@ -56,10 +71,6 @@ const (
 	searchResultCacheTTL = 5 * time.Minute
 	searchResultCacheCap = 200
 	// 单源与整体结果条数上限：保证多源一起搜时页面依然轻、滚动不卡。
-	searchPerSourceSongCap     = 30
-	searchPerSourcePlaylistCap = 20
-	searchTotalSongCap         = 300
-	searchTotalPlaylistCap     = 120
 )
 
 func searchCacheKey(keyword, searchType string, sources []string, exactArtist string) string {
@@ -211,6 +222,36 @@ type playlistCategoryCurrent struct {
 	SourceName   string
 	CategoryID   string
 	CategoryName string
+}
+
+// querySourceList 读取 sources 参数，同时兼容重复参数（sources=a&sources=b）、
+// 逗号/分号/空格分隔（sources=a,b,c）两种写法，并去掉空值、去重、保持顺序。
+// 前端勾选框提交的是重复参数，但分享链接、脚本和 API 调用常写成逗号拼接，
+// 旧代码会把整串当成一个源名，于是报「未知音乐源」并把整页搜成空白。
+func querySourceList(c *gin.Context) []string {
+	requested := c.QueryArray("sources")
+	if len(requested) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(requested))
+	out := make([]string, 0, len(requested))
+	for _, raw := range requested {
+		for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+			switch r {
+			case ',', ';', '\uFF0C', '\uFF1B', ' ', '\t', '\n', '\r', '|':
+				return true
+			}
+			return false
+		}) {
+			source := strings.TrimSpace(part)
+			if source == "" || seen[source] {
+				continue
+			}
+			seen[source] = true
+			out = append(out, source)
+		}
+	}
+	return out
 }
 
 func playlistCategorySourcesFromQuery(c *gin.Context) []string {
@@ -885,7 +926,7 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 		keyword := strings.TrimSpace(c.Query("q"))
 		searchType := c.DefaultQuery("type", "song")
 		exactArtist := strings.TrimSpace(c.Query("exact_artist"))
-		sources := c.QueryArray("sources")
+		sources := querySourceList(c)
 		sourcesExplicit := c.Query("sources_present") == "1" || len(sources) > 0
 		c.Set("SelectedSourcesExplicit", sourcesExplicit)
 		var importCollection *importCollectionMeta
@@ -1062,17 +1103,6 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 					collected = len(dispatched)
 				}
 			}
-			// 每个源只保留前若干条：单源几十条就足够翻好几页，
-			// 全量塞进页面只会让 HTML 体积和浏览器渲染时间成倍上升。
-			for source, result := range perSource {
-				if len(result.songs) > searchPerSourceSongCap {
-					result.songs = result.songs[:searchPerSourceSongCap]
-				}
-				if len(result.playlists) > searchPerSourcePlaylistCap {
-					result.playlists = result.playlists[:searchPerSourcePlaylistCap]
-				}
-				perSource[source] = result
-			}
 			errorMsg = formatSearchSourceErrors(sources, sourceErrors)
 
 			// 交错合并各来源结果，让第一页就能看到多个平台，翻页也有更多选择。
@@ -1122,18 +1152,18 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 					allPlaylists = rankPlaylistsByRelevance(allPlaylists, keyword)
 				}
 			}
-			// 总量兜底，避免一次搜索把页面撑到几千首导致滚动卡顿。
-			if len(allSongs) > searchTotalSongCap {
-				allSongs = allSongs[:searchTotalSongCap]
-			}
-			if len(allPlaylists) > searchTotalPlaylistCap {
-				allPlaylists = allPlaylists[:searchTotalPlaylistCap]
-			}
-			searchCachePut(searchCacheKey(keyword, searchType, sources, exactArtist), allSongs, allPlaylists, errorMsg)
 		}
 
 		if searchType == "song" && exactArtist != "" && len(allSongs) > 0 {
 			allSongs = filterSongsByExactArtist(allSongs, exactArtist)
+		}
+		// 同一源视图内合并重复曲目/歌单：各平台、插件自身、本机服务常返回同一首歌，
+		// 只保留质量最好的那条；跨源不合并，保证每个源 tab 依然完整。
+		if len(allSongs) > 1 {
+			allSongs = core.DedupeSongs(allSongs)
+		}
+		if len(allPlaylists) > 1 {
+			allPlaylists = core.DedupePlaylists(allPlaylists)
 		}
 		renderIndex(c, allSongs, allPlaylists, keyword, sources, errorMsg, searchType, "", "", "", false, "", importCollection)
 	})
@@ -1154,6 +1184,10 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 		errMsg := ""
 		if err != nil {
 			errMsg = fmt.Sprintf("获取歌单失败: %v", err)
+		}
+		// 详情页同样去掉同一首的重复副本（多平台合并经常重复）。
+		if len(songs) > 1 {
+			songs = core.DedupeSongs(songs)
 		}
 		playlistLink := core.GetOriginalLink(src, id, "playlist")
 		if link := strings.TrimSpace(c.Query("link")); link != "" {
@@ -1179,6 +1213,9 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 		errMsg := ""
 		if err != nil {
 			errMsg = fmt.Sprintf("获取专辑失败: %v", err)
+		}
+		if len(songs) > 1 {
+			songs = core.DedupeSongs(songs)
 		}
 		albumLink := core.GetOriginalLink(src, id, "album")
 		importCollection := importCollectionFromQuery(c, collectionContentAlbum, src, id, albumLink, len(songs))
@@ -1222,6 +1259,59 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 
 		target := fmt.Sprintf("%s/album?id=%s&source=%s", RoutePrefix, url.QueryEscape(selected.ID), url.QueryEscape(src))
 		c.Redirect(http.StatusFound, target)
+	})
+
+	// 音质清单：只在用户点「下载 / 保存到本地」时按需调用，不参与搜索，不拖慢列表。
+	api.GET("/qualities", func(c *gin.Context) {
+		source := strings.TrimSpace(c.Query("source"))
+		if source == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "missing source"})
+			return
+		}
+		durationSec := 0
+		if v, err := strconv.Atoi(strings.TrimSpace(c.Query("duration"))); err == nil && v > 0 {
+			durationSec = v
+		}
+		song := &model.Song{
+			ID:       c.Query("id"),
+			Source:   source,
+			Name:     c.Query("name"),
+			Artist:   c.Query("artist"),
+			Album:    c.Query("album"),
+			Duration: durationSec,
+			Extra:    parseSongExtraQuery(c.Query("extra")),
+		}
+		options, err := core.SourceQualityOptions(source, song)
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{
+				"source":  source,
+				"options": []core.SourceQualityOption{},
+				"error":   err.Error(),
+			})
+			return
+		}
+		// 默认按需探测：只留下真的能取到、并且能量到体积的档位；
+		// 探测失败（超时/源不给）就只剩空清单，界面显示「没有可用音质信息」。
+		if strings.TrimSpace(c.Query("probe")) != "0" && len(options) > 0 {
+			options = core.ProbeQualityTiers(source, song, options)
+		}
+		defaultQuality := ""
+		if len(options) > 0 {
+			defaultQuality = options[0].Value
+			if configured := core.AudioQualityDefaultForSource(source); configured != "" {
+				for _, option := range options {
+					if option.Value == configured {
+						defaultQuality = configured
+						break
+					}
+				}
+			}
+		}
+		c.JSON(http.StatusOK, gin.H{
+			"source":  source,
+			"options": options,
+			"default": defaultQuality,
+		})
 	})
 
 	api.GET("/inspect", func(c *gin.Context) {
@@ -1499,7 +1589,7 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 				c.String(502, "Soda request error")
 				return
 			}
-			resp, err := (&http.Client{}).Do(req)
+			resp, err := upstreamHTTPClient.Do(req)
 			if err != nil {
 				c.String(502, "Soda stream error")
 				return
@@ -1538,6 +1628,14 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 		}
 
 		downloadUrl, err := dlFunc(tempSong)
+		if err != nil {
+			if core.IsPluginSource(source) {
+				if fallbackUrl, fallbackErr := core.PluginFallbackDownloadURL(source, *tempSong); fallbackErr == nil {
+					downloadUrl = fallbackUrl
+					err = nil
+				}
+			}
+		}
 		if err != nil {
 			c.String(404, "Failed to get URL")
 			return
@@ -1580,8 +1678,7 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 			return
 		}
 
-		client := &http.Client{}
-		resp, err := client.Do(req)
+		resp, err := upstreamHTTPClient.Do(req)
 		if err != nil {
 			c.String(502, "Upstream stream error")
 			return
@@ -1638,7 +1735,7 @@ func RegisterMusicRoutes(api, configAPI *gin.RouterGroup) {
 		if bufferedData != nil {
 			_, _ = c.Writer.Write(bufferedData)
 		} else {
-			_, _ = io.Copy(c.Writer, resp.Body)
+			streamBodyToClient(c.Writer, resp.Body)
 		}
 	}
 	api.GET("/download", downloadHandler)
@@ -2547,5 +2644,28 @@ func formatSearchSourceErrors(
 		return "搜索失败: " + parts[0]
 	default:
 		return "部分平台搜索失败: " + strings.Join(parts, "；")
+	}
+}
+
+// streamBodyToClient 以 64KB 块转发音频流，并在开头主动 flush：
+// 播放器不用等首个缓冲块攒满就能出声，下载也不会因为小块写拖慢。
+func streamBodyToClient(w io.Writer, body io.Reader) {
+	buf := make([]byte, 64*1024)
+	var sent int64
+	flusher, canFlush := w.(http.Flusher)
+	for {
+		n, err := body.Read(buf)
+		if n > 0 {
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return
+			}
+			sent += int64(n)
+			if canFlush && sent < 512*1024 {
+				flusher.Flush()
+			}
+		}
+		if err != nil {
+			return
+		}
 	}
 }

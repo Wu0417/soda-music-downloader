@@ -55,7 +55,8 @@
 
     <!-- 滚动按钮组 -->
     <div class="rt-btn" onclick="scrollToTop()" title="回到顶部"><i class="fa-solid fa-arrow-up"></i></div>
-    <div id="locate-current-track" class="rt-btn" onclick="scrollToCurrentPlaying()" title="定位当前播放歌曲" aria-label="定位当前播放歌曲" hidden><i class="fa-solid fa-headphones"></i></div>
+    <div class="rt-btn" onclick="goBackLevel()" title="返回上一级" aria-label="返回上一级"><i class="fa-solid fa-reply"></i></div>
+    <div id="locate-current-track" class="rt-btn" onclick="scrollToCurrentPlaying()" title="定位当前播放歌曲" aria-label="定位当前播放歌曲"><i class="fa-solid fa-headphones"></i></div>
 </div>
 
 <div class="container">
@@ -75,6 +76,60 @@
 {{if .SongsJSON}}<script type="application/json" id="search-songs-data">{{.SongsJSON}}</script>{{end}}
 
 {{template "modals" .}}
+
+<div id="freeNoticeModal" class="modal-overlay free-notice-overlay" style="z-index: 1012;" role="dialog" aria-modal="true" aria-labelledby="freeNoticeTitle">
+    <div class="modal free-notice-modal">
+        <div class="free-notice-head">
+            <div class="free-notice-badge"><i class="fa-solid fa-gift" aria-hidden="true"></i></div>
+            <div>
+                <h3 id="freeNoticeTitle">本软件完全免费</h3>
+                <p class="free-notice-sub">没有内购、没有激活码、没有会员，作者不收任何费用</p>
+            </div>
+        </div>
+        <div class="free-notice-body">
+            <div class="free-notice-warn">
+                <strong><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> 如果你是花钱买到的，请直接给卖家差评</strong>
+                <p>本软件由作者免费公开提供，从未授权任何人售卖。任何以「安装包 / 激活码 / 会员 / 代下载 / 网盘分享」名义向你收费的渠道都是转卖，钱一分都不会到作者手里。遇到这种情况：<b>立刻申请退款</b>、<b>给那个卖家差评</b>，能举报就顺手举报。</p>
+            </div>
+            <div class="free-notice-disclaimer">
+                <div class="free-notice-disclaimer-head"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> 免责声明</div>
+                <p>本软件为个人学习与自用工具，<b>不存储、不分发任何音频文件</b>，所有内容均来自各平台公开接口，版权归原平台及版权方所有。</p>
+                <p>请勿用于商业用途、批量抓取或传播。下载内容请在 24 小时内自行删除；若你所在地区或平台规则不允许，请立即停止使用并卸载。因使用本软件产生的一切后果由使用者自行承担。</p>
+            </div>
+        </div>
+        <div class="free-notice-footer">
+            <label class="free-notice-dontshow" for="freeNoticeDontShow">
+                <input type="checkbox" id="freeNoticeDontShow">
+                <span>下次启动不再自动提示</span>
+            </label>
+            <button type="button" class="btn-pill btn-pill-primary" onclick="closeFreeNotice()">我知道了，开始使用</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var KEY = "soda-free-notice-suppressed";
+        window.closeFreeNotice = function () {
+            var el = document.getElementById("freeNoticeModal");
+            var box = document.getElementById("freeNoticeDontShow");
+            if (box && box.checked) {
+                try { localStorage.setItem(KEY, "1"); } catch (e) {}
+            }
+            if (el) el.style.display = "none";
+        };
+        window.addEventListener("DOMContentLoaded", function () {
+            var suppressed = false;
+            try { suppressed = localStorage.getItem(KEY) === "1"; } catch (e) {}
+            if (suppressed) return;
+            setTimeout(function () {
+                var el = document.getElementById("freeNoticeModal");
+                if (!el) return;
+                el.style.display = "flex";
+            }, 260);
+        });
+    })();
+</script>
 
 <div id="aplayer"></div>
 <script src="{{.Root}}/vendor/aplayer/APlayer.min.js"></script>

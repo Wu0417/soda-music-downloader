@@ -32,7 +32,7 @@ type lazySourceEntry struct {
 const (
 	lazyProbeKeyword = "晴天"
 	// 单源探测预算上限：绝大多数平台 1 秒内返回，超过这个时间就不再等。
-	lazyProbeTimeout = 3200 * time.Millisecond
+	lazyProbeTimeout = 6000 * time.Millisecond
 	// 音质档位补测预算与并发上限：够用就好，不为它拖慢整体响应。
 	lazyQualityBudget   = 900 * time.Millisecond
 	lazyQualityProbeCap = 8
@@ -239,14 +239,69 @@ func probeWithRetry(source string) lazySourceEntry {
 	return entry
 }
 
+// lazySourceCookiePlatform 把插件源映射回它实际依赖的平台 Cookie 键，
+// 界面上「有无 Cookie」才不会是假的。落雪音源接进来的四个都是酷我通道。
+var lazySourceCookiePlatform = map[string]string{
+	"suyin":       "kuwo",
+	"lxfish":      "kuwo",
+	"lxfeidao":    "kuwo",
+	"lxqingliang": "kuwo",
+}
+
+// lazyDefaultSources 懒人模式默认只跑这几路源（落雪音源接进来的四个）。
+// 想换一组就走 data/lazy_sources.txt，一行一个源 id，写 * 表示全部。
+var lazyDefaultSources = []string{"suyin", "lxfish", "lxfeidao", "lxqingliang"}
+
+// lazySourceFilter 读用户覆盖配置，读不到就用默认那四个。
+func lazySourceFilter() []string {
+	path := filepath.Join(filepath.Dir(core.ConfigDBPath()), "lazy_sources.txt")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return lazyDefaultSources
+	}
+	list := make([]string, 0, 8)
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		list = append(list, line)
+	}
+	if len(list) == 0 {
+		return lazyDefaultSources
+	}
+	return list
+}
+
 func lazyProbeSources() []string {
 	all := core.GetAllSourceNames()
+	filter := lazySourceFilter()
+	allow := make(map[string]bool, len(filter))
+	everything := false
+	for _, id := range filter {
+		if id == "*" {
+			everything = true
+		}
+		allow[strings.ToLower(id)] = true
+	}
 	sources := make([]string, 0, len(all))
 	for _, source := range all {
 		if strings.EqualFold(source, "local") {
 			continue
 		}
+		if !everything && !allow[strings.ToLower(source)] {
+			continue
+		}
 		sources = append(sources, source)
+	}
+	// 白名单里的源一个都没装（比如插件目录被清空），退回全平台，别让懒人模式空转。
+	if len(sources) == 0 {
+		for _, source := range all {
+			if strings.EqualFold(source, "local") {
+				continue
+			}
+			sources = append(sources, source)
+		}
 	}
 	return sources
 }
@@ -258,14 +313,24 @@ func registerLazyModeRoutes(api *gin.RouterGroup) {
 		ensureLocalServicesForLazy()
 		// 先尝试从上次运行留下的快照恢复：重启后第一次点也是秒开。
 		loadLazyDiskCache()
+		// 用户把 Cookie 复制到剪贴板时顺手取用：这几个落雪音源都是酷我通道，
+		// 带登录态才能出 320k。Cookie 变了就丢掉旧缓存重测，别让界面拿到旧结论。
+		clip := core.ApplyClipboardCookie()
+		if clip.Applied {
+			lazyInvalidateCache()
+		}
 		// 有任何可用历史结果就先立即返回，再后台补测刷新：
 		// 用户看到的永远是「马上有反馈」，探测在暗处完成。
 		if payload, ok := lazyCacheAny(); ok {
+			fresh := withFreshLocalServices(payload)
+			fresh["clipboard_cookie"] = clip
 			go lazyRefresh()
-			c.JSON(http.StatusOK, withFreshLocalServices(payload))
+			c.JSON(http.StatusOK, fresh)
 			return
 		}
-		c.JSON(http.StatusOK, runLazyModeProbe())
+		payload := runLazyModeProbe()
+		payload["clipboard_cookie"] = clip
+		c.JSON(http.StatusOK, payload)
 	})
 }
 
@@ -278,6 +343,14 @@ var lazyCache struct {
 }
 
 const lazyCacheTTL = 3 * time.Minute
+
+// lazyInvalidateCache 让下一次请求重新实测（Cookie 换过时必须走这一步）。
+func lazyInvalidateCache() {
+	lazyCache.mu.Lock()
+	lazyCache.payload = nil
+	lazyCache.at = time.Time{}
+	lazyCache.mu.Unlock()
+}
 
 func lazyCacheFresh(ttl time.Duration) (gin.H, bool) {
 	lazyCache.mu.Lock()
@@ -374,14 +447,14 @@ func lazyRefresh() {
 // runLazyModeProbe 真跑一轮：Cookie 择优 + 全源实测 + 音质同步。
 func runLazyModeProbe() gin.H {
 	started := time.Now()
-	// 懒人模式启动即自动拉起本机服务（网易云 UNM 解锁 + 多平台源服务）。
+	// 懒人模式不再自动拉起本机服务；服务改为面板手动启动。
 	ensureLocalServicesForLazy()
 	sources := lazyProbeSources()
 	probes := make([]lazySourceEntry, len(sources))
 
 	// 两件事同时开跑：一边换最快的 Cookie，一边先用现有 Cookie 实测搜索。
 	autoCh := make(chan []core.PlatformCookieStatus, 1)
-	go func() { autoCh <- core.AutoSelectAllCookies() }()
+	go func() { autoCh <- core.AutoSelectAllCookiesWithoutSoda() }()
 
 	var wg sync.WaitGroup
 	// 同时最多 6 路出网：一口气开十几个连接会在弱网和开机瞬间互相抢带宽，
@@ -483,7 +556,12 @@ func runLazyModeProbe() gin.H {
 	available := make([]lazySourceEntry, 0, len(probes))
 	unavailable := make([]lazySourceEntry, 0, len(probes))
 	for _, entry := range probes {
-		entry.HasCookie = strings.TrimSpace(cookieSet[entry.Source]) != ""
+		// 插件源要按它实际依赖的平台判断有没有登录态，否则界面永远显示「无 Cookie」。
+		cookieKey := entry.Source
+		if platform := lazySourceCookiePlatform[entry.Source]; platform != "" {
+			cookieKey = platform
+		}
+		entry.HasCookie = strings.TrimSpace(cookieSet[cookieKey]) != ""
 		if entry.Count > 0 {
 			available = append(available, entry)
 		} else {
@@ -530,11 +608,11 @@ func runLazyModeProbe() gin.H {
 	payload := gin.H{
 		"status":         "ok",
 		"local_services": services,
-		"updated":       updated,
-		"available":     available,
-		"unavailable":   unavailable,
-		"quality_sync":  synced,
-		"quality_total": qualityTotal,
+		"updated":        updated,
+		"available":      available,
+		"unavailable":    unavailable,
+		"quality_sync":   synced,
+		"quality_total":  qualityTotal,
 		"netease_unlock": gin.H{
 			"name":      "网易云·UNM 解锁",
 			"available": core.UnmAvailable(),
@@ -615,23 +693,12 @@ var (
 	lazySvcAt time.Time
 )
 
-// ensureLocalServicesForLazy 懒人模式触发的本机服务自启（30 秒内只尝试一次）。
+// ensureLocalServicesForLazy: lazy mode no longer auto-starts any local service
+// (UNM 3000 / source service 3001). Both are manual-only now (panel buttons).
 func ensureLocalServicesForLazy() {
-	allUp := core.UnmAvailable() && core.NodeSrcAvailable()
-	lazySvcMu.Lock()
-	if allUp || time.Since(lazySvcAt) < 3*time.Second {
-		lazySvcAt = time.Now()
-		lazySvcMu.Unlock()
-		return
-	}
-	lazySvcAt = time.Now()
-	lazySvcMu.Unlock()
-	// 真有服务没起来才拉，且放到后台跑，不拖慢懒人模式的返回。
-	go func() {
-		core.EnsureUnmServer()
-		core.EnsureNodeSrc()
-	}()
+	// intentionally kept as a no-op hook.
 }
+
 // withFreshLocalServices 复制一份缓存 payload，并把本机服务状态换成当下的实时值。
 func withFreshLocalServices(payload gin.H) gin.H {
 	copied := make(gin.H, len(payload)+1)

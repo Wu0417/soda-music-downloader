@@ -217,11 +217,21 @@ func sodaPlatformCookieCandidates() []cookieCandidate {
 
 // AutoSelectAllCookies 对所有平台执行一次「自动择优」，返回每个平台的结果。
 func AutoSelectAllCookies() []PlatformCookieStatus {
+	return autoSelectAllCookies(true)
+}
+
+// autoSelectAllCookies 是择优的实际实现。
+// includeSoda=false 时完全跳过汽水：启动阶段不再自动读取汽水 Cookie，
+// 只能由用户在界面上点「从汽水客户端读取 Cookie」手动触发。
+func autoSelectAllCookies(includeSoda bool) []PlatformCookieStatus {
 	specs := platformCookieSpecs()
 	statuses := make([]PlatformCookieStatus, 0, len(specs))
 	now := time.Now()
 
 	for _, spec := range specs {
+		if !includeSoda && spec.Source == "soda" {
+			continue
+		}
 		candidates := make([]cookieCandidate, 0, 4)
 
 		if web := strings.TrimSpace(CM.Get(spec.Source)); web != "" {
@@ -330,7 +340,13 @@ func AutoSelectAllCookies() []PlatformCookieStatus {
 	return statuses
 }
 
+// AutoSelectAllCookiesWithoutSoda 供启动与懒人模式使用：完全不碰汽水 Cookie。
+func AutoSelectAllCookiesWithoutSoda() []PlatformCookieStatus {
+	return autoSelectAllCookies(false)
+}
+
 // AutoSelectAllCookiesOnStart 启动时静默执行一次，不阻塞启动。
+// 汽水被排除在外：启动不再自动读取汽水 Cookie。
 func AutoSelectAllCookiesOnStart() {
-	_ = AutoSelectAllCookies()
+	_ = autoSelectAllCookies(false)
 }

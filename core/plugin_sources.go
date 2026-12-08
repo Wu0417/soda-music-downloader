@@ -32,14 +32,18 @@ type pluginManifest struct {
 	TimeoutMS int      `json:"timeout_ms"`
 	Author    string   `json:"author"`
 	Homepage  string   `json:"homepage"`
+	// Platform 声明插件背后是哪个平台的通道（kuwo/netease/qq/kugou…）。
+	// 插件协议只有歌曲搜索，歌单和专辑靠它借用平台客户端，界面上才不是空的。
+	Platform string `json:"platform"`
 }
 
 type pluginEntry struct {
-	ID      string
-	Name    string
-	Dir     string
-	Command []string
-	Timeout time.Duration
+	ID       string
+	Name     string
+	Dir      string
+	Command  []string
+	Timeout  time.Duration
+	Platform string
 }
 
 type pluginSong struct {
@@ -63,10 +67,12 @@ type pluginSearchResponse struct {
 }
 
 type pluginURLResponse struct {
-	URL   string `json:"url"`
-	Ext   string `json:"ext"`
-	Size  int64  `json:"size"`
-	Error string `json:"error"`
+	URL      string `json:"url"`
+	Ext      string `json:"ext"`
+	Size     int64  `json:"size"`
+	Quality  string `json:"quality"`
+	Platform string `json:"platform"`
+	Error    string `json:"error"`
 }
 
 var (
@@ -124,7 +130,14 @@ func loadPluginManifest(path string) (pluginEntry, bool) {
 	if timeout <= 0 {
 		timeout = 8 * time.Second
 	}
-	return pluginEntry{ID: manifest.ID, Name: name, Dir: dir, Command: manifest.Command, Timeout: timeout}, true
+	return pluginEntry{
+		ID:       manifest.ID,
+		Name:     name,
+		Dir:      dir,
+		Command:  manifest.Command,
+		Timeout:  timeout,
+		Platform: strings.ToLower(strings.TrimSpace(manifest.Platform)),
+	}, true
 }
 
 // ScanPlugins 扫描插件目录，返回按 id 排序的插件列表。结果缓存 10 秒，
@@ -147,6 +160,9 @@ func ScanPlugins() []pluginEntry {
 	seen := make(map[string]bool)
 	list := make([]pluginEntry, 0, 4)
 	for _, dir := range pluginDirs() {
+		// 发布包里 node.exe 只带一份，这里按需补齐到各插件目录，
+		// 用户解压后直接双击主程序即可，不依赖任何启动脚本。
+		ensurePluginRuntimes(dir)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
@@ -208,6 +224,7 @@ func (p pluginEntry) call(payload any, out any) error {
 	}
 	cmd := exec.CommandContext(ctx, program, command[1:]...)
 	cmd.Dir = p.Dir
+	cmd.Env = pluginCookieEnv(p.ID)
 	cmd.Stdin = bytes.NewReader(append(body, '\n'))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -236,6 +253,29 @@ func (p pluginEntry) call(payload any, out any) error {
 		return fmt.Errorf("插件 %s 返回的不是合法 JSON：%s", p.ID, clipPluginText(line))
 	}
 	return nil
+}
+
+// pluginCookieEnv 把配置里的 Cookie 一起交给插件进程。
+// 插件（尤其是落雪音源的适配垫片）拿到后按域名自己带上，登录态才能生效。
+func pluginCookieEnv(id string) []string {
+	env := append(os.Environ(), "SODA_PLUGIN_ID="+id)
+	cookies := CM.GetAll()
+	if len(cookies) == 0 {
+		return env
+	}
+	clean := make(map[string]string, len(cookies))
+	for source, cookie := range cookies {
+		if value := strings.TrimSpace(cookie); value != "" {
+			clean[source] = value
+		}
+	}
+	if len(clean) == 0 {
+		return env
+	}
+	if data, err := json.Marshal(clean); err == nil {
+		env = append(env, "SODA_COOKIES="+string(data))
+	}
+	return env
 }
 
 func clipPluginText(text string) string {
@@ -296,8 +336,15 @@ func pluginDownloadURL(p pluginEntry, song *model.Song) (string, error) {
 		Size:     song.Size,
 		Extra:    song.Extra,
 	}
+	request := map[string]any{"action": "url", "song": payload}
+	// 用户点名要哪一档音质，就把它一路传到音源脚本；脚本内部再逐档降级兜底。
+	if song.Extra != nil {
+		if quality := strings.TrimSpace(song.Extra["quality"]); quality != "" {
+			request["quality"] = quality
+		}
+	}
 	var resp pluginURLResponse
-	if err := p.call(map[string]any{"action": "url", "song": payload}, &resp); err != nil {
+	if err := p.call(request, &resp); err != nil {
 		return "", err
 	}
 	if resp.Error != "" {
@@ -311,6 +358,13 @@ func pluginDownloadURL(p pluginEntry, song *model.Song) (string, error) {
 	}
 	if resp.Size > 0 && song.Size == 0 {
 		song.Size = resp.Size
+	}
+	if resp.Quality != "" {
+		if song.Extra == nil {
+			song.Extra = map[string]string{}
+		}
+		// 记下真实取到的档位，界面上可以告诉用户「这次下到的是哪一档」。
+		song.Extra["quality_actual"] = strings.TrimSpace(resp.Quality)
 	}
 	return strings.TrimSpace(resp.URL), nil
 }

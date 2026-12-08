@@ -461,10 +461,8 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 	topListCurrent, _ := c.Get("TopListCurrent")
 
 	settings := core.GetWebSettings()
-	if settings.FilterShortTracks {
-		songs = markPreviewSongs(songs)
-	}
-	songs = filterSongsForDisplay(songs, settings)
+	// 不再按试听/版本关键词删歌：只在详情页之前做的过滤会把整页清空，导致搜索结果看起来“很少”。
+	// 试听与版本信息保留在原列表里，由前端自行标注。
 	defaultPageSize := settings.WebPageSize
 	if defaultPageSize <= 0 {
 		defaultPageSize = core.DefaultWebPageSize
@@ -486,6 +484,11 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 		}
 	}
 
+	// 多源搜索：先按搜索源的选择顺序把同源条目排到一起，再分页；
+	// 这样每一块都是一整个源的完整结果，不会几个源掺在一起看着重复。
+	songs = orderSongsBySources(songs, selected)
+	playlists = orderPlaylistsBySources(playlists, selected)
+
 	totalCount := 0
 	if len(songs) > 0 {
 		totalCount = len(songs)
@@ -499,6 +502,13 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 		if raw, err := json.Marshal(songs); err == nil {
 			allSongsJSON = string(raw)
 		}
+	}
+
+	// 多源搜索：每页条数不足以装下所有源时，分页会把排在后面的源整块切掉
+	// （例如 4 个源共 532 条，500 条上限刚好切掉第 4 个源）。
+	// 这里在多源场景直接一页放完，保证每个源都能看到自己的完整结果。
+	if len(selected) > 1 && totalCount > 0 && totalCount <= 1500 && page <= 1 {
+		pageSize = totalCount
 	}
 
 	totalPages := 1
@@ -526,12 +536,17 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 		}
 	}
 
+	songGroups := groupSongsBySource(songs)
+	playlistGroups := groupPlaylistsBySource(playlists)
+
 	pageStartDisplay := 0
 	if totalCount > 0 {
 		pageStartDisplay = pageStart + 1
 	}
 	c.HTML(200, "index.html", gin.H{
 		"Result":                  songs,
+		"SongGroups":              songGroups,
+		"PlaylistGroups":          playlistGroups,
 		"SongsJSON":               template.JS(allSongsJSON),
 		"Playlists":               playlists,
 		"Page":                    page,
@@ -542,6 +557,8 @@ func renderIndex(c *gin.Context, songs []model.Song, playlists []model.Playlist,
 		"PageEnd":                 pageEnd,
 		"Keyword":                 q,
 		"AllSources":              allSrc,
+		"CookieSources":           cookieSourceNames(allSrc),
+		"PluginSources":           core.PluginSourceNames(),
 		"DefaultSources":          defaultSourcesForSearchType(searchType),
 		"SongDefaultSources":      core.GetDefaultSourceNames(),
 		"PlaylistDefaultSources":  core.GetPlaylistSourceNames(),
@@ -712,9 +729,7 @@ func StartWithOptions(port string, opts StartOptions) {
 		})
 	})
 
-	// 本机服务（网易云 UNM 解锁 / 多平台源服务）状态；启动时后端也会尝试自动拉起。
-	go core.EnsureUnmServer()
-	go core.EnsureNodeSrc()
+	// 本机服务（网易云 UNM 解锁 / 多平台源服务）状态；不再随程序启动自动拉起，只能手动启动。
 	configAPI.GET("/svc_status", func(c *gin.Context) {
 		key := strings.TrimSpace(c.Query("key"))
 		if key == "" {
@@ -951,4 +966,17 @@ func bindAuthMiddleware(api *gin.RouterGroup, opts StartOptions) *gin.RouterGrou
 	configAPI := api.Group("")
 	configAPI.Use(authRequired(core.GetWebAuthSettings))
 	return configAPI
+}
+
+// cookieSourceNames 返回需要填写 Cookie 的源：LX 音源插件靠剪贴板里的账号 Cookie
+// 自行取流，界面上不再给它们留 Cookie 输入框。
+func cookieSourceNames(all []string) []string {
+	out := make([]string, 0, len(all))
+	for _, name := range all {
+		if core.IsPluginSource(name) {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
 }

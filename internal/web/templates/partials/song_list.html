@@ -170,7 +170,14 @@
     {{ end }}
 
     <ul class="result-list" {{ if $isLocalMusicPage }}id="localMusicPageList" data-local-music-page="true"{{ end }}>
-        {{ range .Result }}
+        {{ range .SongGroups }}
+        {{ if .Source }}
+        <li class="source-group-head" data-source="{{ .Source }}">
+            <span class="source-group-title"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> {{ .Label }}</span>
+            <span class="source-group-count">{{ .Count }} 首</span>
+        </li>
+        {{ end }}
+        {{ range .Songs }}
         {{ $song := . }}
         {{ $artists := artistTokens .Artist }}
         {{ $albumID := albumID . }}
@@ -387,6 +394,7 @@
                 {{ end }}
             </div>
         </li>
+        {{ end }}
         {{ end }}
     </ul>
 

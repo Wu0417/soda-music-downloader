@@ -122,9 +122,7 @@ func NodeSrcResolveURL(provider, id string, extra map[string]string) (string, er
 		return "", fmt.Errorf("provider/id is empty")
 	}
 	if !NodeSrcAvailable() {
-		if !EnsureNodeSrc() {
-			return "", fmt.Errorf("node source service is not reachable at %s", nodeSrcBaseURL())
-		}
+		return "", fmt.Errorf("node source service is not reachable at %s", nodeSrcBaseURL())
 	}
 
 	query := url.Values{}
