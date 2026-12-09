@@ -1,4 +1,4 @@
-﻿Soda Music Downloader v1.3.0
+﻿Soda Music Downloader v1.3.1
 
 运行：双击 "Soda Music Downloader.exe"
 无需安装，解压即用；本机音源和本机服务都能直接用，不必先装 Node.js。
