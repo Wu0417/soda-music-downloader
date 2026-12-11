@@ -1360,6 +1360,25 @@ function applyAppBackground(appearance = webSettings) {
   ensureAppBackgroundLayers();
   root.classList.toggle("has-app-bg", enabled);
   document.body?.classList.toggle("has-app-bg", enabled);
+  // 透明背景统一用深色玻璃体系：开启背景时强制深色主题，
+  // 否则浅色主题那套白底 + 蓝字规则会混进来，出现大面积发白和看不清。
+  if (enabled) {
+    if (root.dataset.prevTheme === undefined) {
+      root.dataset.prevTheme = root.getAttribute("data-theme") || "";
+      root.dataset.prevThemeMode = root.getAttribute("data-theme-mode") || "";
+    }
+    if (root.getAttribute("data-theme") !== "dark") {
+      root.setAttribute("data-theme", "dark");
+      root.setAttribute("data-theme-mode", "dark");
+    }
+    const themeSelect = document.getElementById("setting-theme-mode");
+    if (themeSelect && themeSelect.value !== "dark") themeSelect.value = "dark";
+  } else if (root.dataset.prevTheme !== undefined) {
+    if (root.dataset.prevTheme) root.setAttribute("data-theme", root.dataset.prevTheme);
+    if (root.dataset.prevThemeMode) root.setAttribute("data-theme-mode", root.dataset.prevThemeMode);
+    delete root.dataset.prevTheme;
+    delete root.dataset.prevThemeMode;
+  }
   // 背景图铺满不虚化，真正的「透出桌面」由窗口 alpha 完成（背景透明度越低，窗口越透）。
   root.style.setProperty("--app-bg-opacity", enabled ? "1" : "0");
   // 只压很轻的一层柔化蒙版，保证任意壁纸下文字都清楚，又不至于把桌面挡死。
@@ -8334,6 +8353,13 @@ async function openSystemConfig(initialTab = "general") {
   beginAppearancePreview(webSettings);
   bindSettingsTabs();
   setSettingsTab(initialTab);
+  // 自定义背景模式下界面固定走深色，下拉框同步，避免和实际显示不一致
+  if (document.documentElement.classList.contains("has-app-bg")) {
+    setTimeout(() => {
+      const themeSel = document.getElementById("setting-theme-mode");
+      if (themeSel && themeSel.value !== "dark") themeSel.value = "dark";
+    }, 0);
+  }
   bindSettingsAutoSave();
   settingsAutoSaveSignature = settingsFormSignature();
   setSettingsAutosaveStatus("同步中…", "saving");
@@ -10961,6 +10987,7 @@ function syncPlayerTrackControls(force) {
 }
 
 function syncTaskbarPlaybackState() {
+  if (document.hidden) return;
   const hasTracks = Boolean(ap?.list?.audios?.length);
   const isPlaying = Boolean(
     hasTracks && ap?.audio && !ap.audio.paused && !ap.audio.ended,
@@ -15604,6 +15631,7 @@ document.addEventListener("DOMContentLoaded", () => {
 (function bindPlayerExpandedState() {
   let lastExpanded = null;
   function sync() {
+    if (document.hidden) return;
     const player = document.querySelector(".aplayer.aplayer-fixed");
     if (!player) return;
     const expanded = !player.classList.contains("aplayer-narrow");
@@ -15728,6 +15756,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastKey = "";
 
   function centerLyric() {
+  if (document.hidden) return;
     const lrc = document.querySelector("body > .aplayer-lrc");
     if (!lrc) return;
     const contents = lrc.querySelector(".aplayer-lrc-contents");

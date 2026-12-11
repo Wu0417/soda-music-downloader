@@ -1287,3 +1287,1171 @@ body.has-app-bg .aplayer .player-speed-menu * {
 html.has-app-bg #app-bg-layer {
     background: transparent !important;
 }
+
+/* 音源卡片选中态：不再用蓝色块，改成与背景一致的浅玻璃高亮 */
+body.has-app-bg .source-card,
+body.has-app-bg .source-checkbox:checked + .source-card {
+    background-image: none !important;
+    border-radius: 14px !important;
+}
+
+body.has-app-bg .source-card {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+body.has-app-bg .source-card .source-name {
+    color: rgba(255, 255, 255, 0.88) !important;
+}
+
+body.has-app-bg .source-card .source-desc {
+    color: rgba(255, 255, 255, 0.62) !important;
+}
+
+body.has-app-bg .source-checkbox:checked + .source-card {
+    background: rgba(255, 255, 255, 0.20) !important;
+    border-color: rgba(255, 255, 255, 0.45) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
+}
+
+body.has-app-bg .source-checkbox:checked + .source-card .source-name {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+body.has-app-bg .source-checkbox:checked + .source-card .source-desc {
+    color: rgba(255, 255, 255, 0.78) !important;
+}
+
+body.has-app-bg .source-card:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.30) !important;
+}
+
+/* ===== 弹窗 / 设置面板：单独一层深色实底玻璃 =====
+   主界面面板可以全透明，但弹窗必须有一层足够实的底，
+   否则亮色壁纸下整块面板会糊成一片、文字读不出来。 */
+body.has-app-bg .modal {
+    background: rgba(18, 20, 26, 0.92) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(1.2) !important;
+    backdrop-filter: blur(30px) saturate(1.2) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55) !important;
+    color: #FFFFFF !important;
+    text-shadow: none !important;
+}
+
+/* 弹窗内部重新给一套局部变量，避免继承外层的 transparent */
+body.has-app-bg .modal {
+    --card-bg: rgba(255, 255, 255, 0.06);
+    --ios-fill: rgba(255, 255, 255, 0.10);
+    --ios-sep: rgba(255, 255, 255, 0.12);
+    --text-main: #FFFFFF;
+    --text-sub: rgba(255, 255, 255, 0.68);
+    --ios-blue: #FFFFFF;
+}
+
+body.has-app-bg .modal .modal-header h3,
+body.has-app-bg .modal .settings-modal-subtitle,
+body.has-app-bg .modal .setting-toggle-text,
+body.has-app-bg .modal .settings-section-heading,
+body.has-app-bg .modal .settings-section-heading span,
+body.has-app-bg .modal label,
+body.has-app-bg .modal p,
+body.has-app-bg .modal strong {
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal .settings-modal-subtitle,
+body.has-app-bg .modal .setting-hint,
+body.has-app-bg .modal .settings-section-heading small {
+    color: rgba(255, 255, 255, 0.66) !important;
+}
+
+/* 设置项行：淡白玻璃，不再是纯透明或纯白 */
+body.has-app-bg .modal .setting-item,
+body.has-app-bg .modal .cookie-item,
+body.has-app-bg .modal .setting-link-row,
+body.has-app-bg .modal .audio-quality-source-row,
+body.has-app-bg .modal .shortcut-setting-row {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    border-radius: 12px !important;
+}
+
+body.has-app-bg .modal .setting-link-row:hover,
+body.has-app-bg .modal .shortcut-setting-row:hover {
+    background: rgba(255, 255, 255, 0.10) !important;
+}
+
+body.has-app-bg .modal .setting-link-chevron {
+    color: rgba(255, 255, 255, 0.45) !important;
+}
+
+/* 选项卡：选中态用浅白高亮，不用蓝 */
+body.has-app-bg .modal .settings-tabs {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-radius: 12px !important;
+}
+
+body.has-app-bg .modal .settings-tab {
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.70) !important;
+    border: 1px solid transparent !important;
+    box-shadow: none !important;
+}
+
+body.has-app-bg .modal .settings-tab:hover {
+    color: #FFFFFF !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.has-app-bg .modal .settings-tab.is-active {
+    background: rgba(255, 255, 255, 0.18) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+}
+
+/* 输入框 / 下拉框：给足对比，暗底白字 */
+body.has-app-bg .modal input[type="text"],
+body.has-app-bg .modal input[type="password"],
+body.has-app-bg .modal input[type="number"],
+body.has-app-bg .modal input[type="search"],
+body.has-app-bg .modal select,
+body.has-app-bg .modal textarea,
+body.has-app-bg .modal .cookie-item input,
+body.has-app-bg .modal .cookie-item select {
+    background: rgba(0, 0, 0, 0.38) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    color: #FFFFFF !important;
+    border-radius: 10px !important;
+}
+
+body.has-app-bg .modal input::placeholder,
+body.has-app-bg .modal textarea::placeholder {
+    color: rgba(255, 255, 255, 0.42) !important;
+}
+
+body.has-app-bg .modal input:focus,
+body.has-app-bg .modal select:focus,
+body.has-app-bg .modal textarea:focus {
+    border-color: rgba(255, 255, 255, 0.42) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.10) !important;
+}
+
+body.has-app-bg .modal option {
+    background: #14161C !important;
+    color: #FFFFFF !important;
+}
+
+/* 开关 */
+body.has-app-bg .modal .setting-switch {
+    background: rgba(255, 255, 255, 0.24) !important;
+}
+
+body.has-app-bg .modal .setting-toggle input[type="checkbox"]:checked + .setting-switch {
+    background: #30D158 !important;
+}
+
+/* 关闭按钮 */
+body.has-app-bg .modal .modal-close {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal .modal-close:hover {
+    background: rgba(255, 255, 255, 0.24) !important;
+    color: #FFFFFF !important;
+}
+
+/* 弹窗里的普通按钮 / 滑杆 / 预览区 */
+body.has-app-bg .modal button:not(.modal-close):not(.settings-tab) {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.20) !important;
+    box-shadow: none !important;
+}
+
+body.has-app-bg .modal button:not(.modal-close):not(.settings-tab):hover {
+    background: rgba(255, 255, 255, 0.26) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal .app-background-preview,
+body.has-app-bg .modal .app-background-settings {
+    background: transparent !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal input[type="range"] {
+    accent-color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal .settings-section-icon {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal .settings-modal-body,
+body.has-app-bg .modal .settings-tab-panel {
+    background: transparent !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .modal * {
+    text-shadow: none !important;
+}
+
+/* ===== 选中态：不用蓝，改用「点亮」的白玻璃 =====
+   未选中几乎透明，选中明显提亮 + 白描边 + 右上角对勾，
+   深浅背景都能一眼看出哪些是开着的。 */
+html.has-app-bg,
+html.has-app-bg[data-theme="light"],
+html.has-app-bg[data-theme="dark"] {
+    --card-bg: transparent;
+    --ios-fill: rgba(255, 255, 255, 0.10);
+    --ios-sep: rgba(255, 255, 255, 0.12);
+    --text-main: #FFFFFF;
+    --text-sub: rgba(238, 242, 250, 0.78);
+}
+
+html.has-app-bg body .source-selector .source-card {
+    position: relative !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+    transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease !important;
+}
+
+html.has-app-bg body .source-selector .source-card:hover {
+    background: rgba(255, 255, 255, 0.11) !important;
+    border-color: rgba(255, 255, 255, 0.34) !important;
+}
+
+html.has-app-bg body .source-selector .source-card .source-name {
+    color: rgba(255, 255, 255, 0.80) !important;
+    font-weight: 600 !important;
+}
+
+html.has-app-bg body .source-selector .source-card .source-desc {
+    color: rgba(255, 255, 255, 0.55) !important;
+}
+
+/* 点亮态 */
+html.has-app-bg body .source-selector .source-checkbox:checked + .source-card {
+    background: rgba(255, 255, 255, 0.26) !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+    transform: translateY(-1px) !important;
+}
+
+html.has-app-bg body .source-selector .source-checkbox:checked + .source-card .source-name {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+html.has-app-bg body .source-selector .source-checkbox:checked + .source-card .source-desc {
+    color: rgba(255, 255, 255, 0.80) !important;
+}
+
+/* 右上角对勾，明确"已点亮" */
+html.has-app-bg body .source-selector .source-checkbox:checked + .source-card::after {
+    content: "\2713";
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    color: #14161C;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 15px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.30);
+    text-shadow: none !important;
+}
+
+/* 搜索类型切换 / 播放中行：同样改成中性白高亮 */
+html.has-app-bg body .search-type-switch .type-option:has(input:checked) {
+    background: rgba(255, 255, 255, 0.26) !important;
+    border: 1px solid rgba(255, 255, 255, 0.55) !important;
+    box-shadow: none !important;
+}
+
+html.has-app-bg body .search-type-switch .type-option:has(input:checked) span,
+html.has-app-bg body .search-type-switch .type-option:has(input:checked) label {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+html.has-app-bg body .song-card.playing-active {
+    background: rgba(255, 255, 255, 0.16) !important;
+    box-shadow: inset 2px 0 0 rgba(255, 255, 255, 0.85) !important;
+}
+
+html.has-app-bg body .song-card.playing-active * {
+    color: #FFFFFF !important;
+}
+
+/* ===== 下载管理 / 工具弹窗：深色实底 + 白字，整块可读 =====
+   style.css 里有一批 html[data-theme="dark"] 的 !important 规则把
+   .utility-modal-list / .download-records-table th 写成 #111827 实底，
+   这里用更高特异性统一改写成深色玻璃 + 足够对比的文字。 */
+html.has-app-bg[data-theme] body .utility-modal,
+html.has-app-bg[data-theme] body .download-records-modal,
+html.has-app-bg[data-theme] body .modal.utility-modal {
+    background: rgba(16, 18, 24, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.58) !important;
+    color: #FFFFFF !important;
+    -webkit-backdrop-filter: blur(30px) saturate(1.2) !important;
+    backdrop-filter: blur(30px) saturate(1.2) !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal .modal-header,
+html.has-app-bg[data-theme] body .download-records-modal .modal-header {
+    background: transparent !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal .modal-body,
+html.has-app-bg[data-theme] body .download-records-modal .modal-body {
+    background: transparent !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal .modal-header h3,
+html.has-app-bg[data-theme] body .download-records-modal .modal-header h3 {
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal .modal-header h3 i,
+html.has-app-bg[data-theme] body .download-records-modal .modal-header h3 i {
+    color: rgba(255, 255, 255, 0.85) !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal-subtitle,
+html.has-app-bg[data-theme] body .download-records-subtitle {
+    color: rgba(255, 255, 255, 0.66) !important;
+}
+
+/* 列表容器 */
+html.has-app-bg[data-theme] body .utility-modal-list,
+html.has-app-bg[data-theme] body .download-records-list {
+    background: rgba(255, 255, 255, 0.045) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 12px !important;
+    color: #FFFFFF !important;
+}
+
+/* 记录表 */
+html.has-app-bg[data-theme] body .download-records-table,
+html.has-app-bg[data-theme] body .download-records-table tbody,
+html.has-app-bg[data-theme] body .download-records-table tr {
+    background: transparent !important;
+    color: #FFFFFF !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-table th {
+    background: rgba(255, 255, 255, 0.10) !important;
+    color: rgba(255, 255, 255, 0.72) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-table td {
+    background: transparent !important;
+    color: #FFFFFF !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+
+html.has-app-bg[data-theme] body .download-record-name {
+    color: #FFFFFF !important;
+    font-weight: 600 !important;
+}
+
+html.has-app-bg[data-theme] body .download-record-artist,
+html.has-app-bg[data-theme] body .download-record-source,
+html.has-app-bg[data-theme] body .download-record-time,
+html.has-app-bg[data-theme] body .download-record-unavailable {
+    color: rgba(255, 255, 255, 0.62) !important;
+}
+
+/* 队列任务卡 */
+html.has-app-bg[data-theme] body .queue-task {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #FFFFFF !important;
+    border-radius: 12px !important;
+}
+
+html.has-app-bg[data-theme] body .queue-task strong {
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .queue-task span,
+html.has-app-bg[data-theme] body .queue-overview span,
+html.has-app-bg[data-theme] body .queue-overview small {
+    color: rgba(255, 255, 255, 0.64) !important;
+}
+
+html.has-app-bg[data-theme] body .queue-overview strong {
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .queue-error-kind {
+    color: #FF9E9E !important;
+}
+
+/* 计数胶囊 / 分页 / 按钮 */
+html.has-app-bg[data-theme] body .utility-modal-count,
+html.has-app-bg[data-theme] body .download-records-count {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border: 1px solid rgba(255, 255, 255, 0.20) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal-page-button {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal-page-button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22) !important;
+    border-color: rgba(255, 255, 255, 0.32) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal-page-button:disabled {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+    color: rgba(255, 255, 255, 0.32) !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal-page-status {
+    color: rgba(255, 255, 255, 0.70) !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal .btn-pill,
+html.has-app-bg[data-theme] body .download-records-modal .btn-pill,
+html.has-app-bg[data-theme] body .download-record-reveal {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.20) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .utility-modal .btn-pill:hover,
+html.has-app-bg[data-theme] body .download-records-modal .btn-pill:hover,
+html.has-app-bg[data-theme] body .download-record-reveal:hover {
+    background: rgba(255, 255, 255, 0.26) !important;
+    color: #FFFFFF !important;
+}
+
+/* 空态 / 错误态 */
+html.has-app-bg[data-theme] body .download-records-empty {
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.62) !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-error {
+    background: rgba(255, 90, 90, 0.14) !important;
+    color: #FFB4B4 !important;
+    border-radius: 10px !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-empty i {
+    color: rgba(255, 255, 255, 0.42) !important;
+}
+
+/* 队列/记录切换 tab 与进度条 */
+html.has-app-bg[data-theme] body .download-records-modal .queue-tabs,
+html.has-app-bg[data-theme] body .download-records-modal .queue-tab {
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.72) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-modal .queue-tab.is-active,
+html.has-app-bg[data-theme] body .download-records-modal .queue-tab[aria-selected="true"] {
+    background: rgba(255, 255, 255, 0.18) !important;
+    color: #FFFFFF !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+html.has-app-bg[data-theme] body #download-queue-summary progress {
+    accent-color: #FFFFFF !important;
+}
+
+html.has-app-bg[data-theme] body .download-records-modal * {
+    text-shadow: none !important;
+}
+
+/* ===== 全局兜底：所有残留的浅色信息块统一改深色玻璃 =====
+   这些块原本是 #fff / #f8fafc / #eff6ff / #fff7ed 之类的浅底，
+   在透明模式下要么白得刺眼，要么白字看不见。 */
+
+/* 自动保存提示 */
+html.has-app-bg body .settings-autosave-status,
+html.has-app-bg[data-theme] body .settings-autosave-status {
+    background: rgba(48, 209, 88, 0.18) !important;
+    border: 1px solid rgba(48, 209, 88, 0.32) !important;
+    color: #8AF0AE !important;
+    box-shadow: none !important;
+}
+
+/* 均衡器示意条 */
+html.has-app-bg body #fx-eq-bands,
+html.has-app-bg[data-theme] body #fx-eq-bands,
+html.has-app-bg body .fx-eq-bands,
+html.has-app-bg[data-theme] body .fx-eq-bands {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* 颜色设置行 */
+html.has-app-bg body .color-setting-row,
+html.has-app-bg[data-theme] body .color-setting-row {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #FFFFFF !important;
+}
+
+/* 音质选项胶囊：原来白底白字，等于完全看不见 */
+html.has-app-bg body .audio-quality-choice,
+html.has-app-bg[data-theme] body .audio-quality-choice {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg body .audio-quality-choice span,
+html.has-app-bg[data-theme] body .audio-quality-choice span,
+html.has-app-bg body .audio-quality-choice strong,
+html.has-app-bg[data-theme] body .audio-quality-choice strong {
+    color: rgba(255, 255, 255, 0.86) !important;
+}
+
+html.has-app-bg body .audio-quality-choice:hover,
+html.has-app-bg[data-theme] body .audio-quality-choice:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+}
+
+html.has-app-bg body .audio-quality-choice.is-active,
+html.has-app-bg[data-theme] body .audio-quality-choice.is-active,
+html.has-app-bg body .audio-quality-choice[aria-pressed="true"],
+html.has-app-bg[data-theme] body .audio-quality-choice[aria-pressed="true"] {
+    background: rgba(255, 255, 255, 0.24) !important;
+    border-color: rgba(255, 255, 255, 0.60) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg body .audio-quality-choice.is-active span,
+html.has-app-bg[data-theme] body .audio-quality-choice.is-active span {
+    color: #FFFFFF !important;
+    font-weight: 700 !important;
+}
+
+/* Cookie 面板里的几块浅色提示 */
+html.has-app-bg body .cookie-login-notice,
+html.has-app-bg[data-theme] body .cookie-login-notice {
+    background: rgba(255, 196, 84, 0.14) !important;
+    border: 1px solid rgba(255, 196, 84, 0.28) !important;
+    color: #FFD9A0 !important;
+}
+
+html.has-app-bg body .cookie-login-notice *,
+html.has-app-bg[data-theme] body .cookie-login-notice * {
+    color: #FFD9A0 !important;
+}
+
+html.has-app-bg body .cookie-capture-guide,
+html.has-app-bg[data-theme] body .cookie-capture-guide {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: rgba(255, 255, 255, 0.84) !important;
+}
+
+html.has-app-bg body .cookie-capture-guide *,
+html.has-app-bg[data-theme] body .cookie-capture-guide * {
+    color: rgba(255, 255, 255, 0.84) !important;
+}
+
+html.has-app-bg body .cookie-capture-guide a,
+html.has-app-bg[data-theme] body .cookie-capture-guide a {
+    color: #FFFFFF !important;
+    text-decoration: underline !important;
+}
+
+html.has-app-bg body .settings-panel-hint,
+html.has-app-bg[data-theme] body .settings-panel-hint {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: rgba(255, 255, 255, 0.80) !important;
+}
+
+html.has-app-bg body .cookie-health-row,
+html.has-app-bg[data-theme] body .cookie-health-row {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg body .cookie-health-row.is-muted,
+html.has-app-bg[data-theme] body .cookie-health-row.is-muted {
+    background: rgba(255, 255, 255, 0.03) !important;
+    color: rgba(255, 255, 255, 0.66) !important;
+}
+
+html.has-app-bg body .cookie-health-row *,
+html.has-app-bg[data-theme] body .cookie-health-row * {
+    color: inherit !important;
+}
+
+/* 设置底部保存条 */
+html.has-app-bg body .settings-save-bar,
+html.has-app-bg[data-theme] body .settings-save-bar {
+    background: transparent !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+/* ===== 自动生成：清除所有残留的浅色底 / 浅色渐变 =====
+   由 tools/gen_transparent_surfaces.py 从 style.css 扫描生成，
+   覆盖 cookie 卡片、各类提示块、信息条等一切浅底容器。 */
+
+html.has-app-bg[data-theme] body :is(.search-box, input[type="text"], input[type="password"], input[type="text"]:focus, input[type="password"]:focus, .local-music-upload-button.is-folder, .source-card, .list-header, .song-list-tools-popover, .song-list-sort-direction, .song-list-tool-action, .batch-toolbar, .btn-pill-copy, .pagination-shortcut-hint, .song-card, .action-more-menu, .playlist-card, /* Playlist Categories */
+.category-current-bar, .category-panel, .category-source-tabs, .category-source-tab.is-active, .category-source-empty, .category-chip, .category-chip.is-hot, .toplist-card, .col-action-btn, .rt-page-num, .auth-card, .scheduled-playback-fields input[type="time"], .settings-tabs, .settings-tab.is-active, .cookie-capture-guide, .cookie-capture-guide kbd, .cookie-item input:disabled, .cookie-item select, .setting-item, .setting-link-row:hover, .lyric-font-preview, .shortcut-capture-control input, .shortcut-clear-btn) {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+    background-image: none !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+html.has-app-bg[data-theme] body :is(.update-settings-panel, .github-proxy-list, .utility-modal-list, .download-records-list, .utility-modal-page-button:disabled, .download-records-table th, .download-records-table tbody tr:hover, .download-records-error, .playback-history-item:hover, .duplicate-row, .app-toast, .app-toast-close:hover, .qr-login-frame, .qr-login-frame canvas, .qr-login-image, .qr-login-loading, .qr-login-status, .qr-login-sms-input, .local-music-dir, .local-music-target select, .local-music-hint, .local-music-page-hint, .local-music-item, .local-music-add.is-added, .aplayer.aplayer-fixed .player-track-action, .player-speed-menu, .aplayer.aplayer-fixed .aplayer-body, .queue-filter select, .batch-download-confirm button[value="cancel"], .batch-download-confirm button[value="cancel"]:hover, .page-jump input, .aplayer .playback-queue-toolbar, .appearance-settings-grid select, .color-setting-row, /* Align detail, list, local music, pagination & empty states with homepage glass cards */
+.detail-back-button, .pagination-bar, .no-results) {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+    background-image: none !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+html.has-app-bg[data-theme] body :is(.usage-guide-close:hover, .usage-guide-tag, .usage-guide-step, .usage-guide-kbd, .usage-guide-full, .usage-guide-disclaimer, .usage-guide-footer, /* ===== 更新弹窗：发布说明 ===== */
+.app-update-notes, .selfcheck-row, /* ---------- Cookie 体检卡片 ---------- */
+.cookie-health-card, .cookie-health-row, .cookie-health-row.is-muted em, .fx-select, .fx-eq-bands, /* 悬浮歌词可读性：毛玻璃底 + 主题前景色，深浅色都清楚 */
+.karaoke-lyrics .karaoke-lyrics-body, /* 深色下的胶囊与体检卡：灰底浅蓝字、白底白字都会看不清 */
+html[data-theme="dark"] #cookieModal .btn-pill, /* 体检行的状态小胶囊：深色下不能再用浅灰底配浅字 */
+html[data-theme="dark"] #cookieModal .cookie-health-row em, #cookieModal .fx-eq-bands, /* 播放清单弹层排版：标题更清晰、行高更舒展、移除按钮视觉收敛 */
+.aplayer .playback-queue-toolbar, /* 底部播放条：半透明磨砂，内容从下面经过时被虚化 */
+.aplayer.aplayer-fixed .aplayer-body, /* 播放清单弹层同步磨砂，保持与播放条一致的材质 */
+.aplayer.aplayer-fixed .aplayer-list, .karaoke-lyrics .karaoke-lyrics-body, body > .player-track-actions .player-track-action) {
+    background-color: rgba(255, 255, 255, 0.05) !important;
+    background-image: none !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
+}
+
+
+html.has-app-bg[data-theme] body .modal .settings-tabs .settings-tab {
+    background: transparent !important;
+    color: rgba(255, 255, 255, 0.72) !important;
+    border: 1px solid transparent !important;
+}
+
+html.has-app-bg[data-theme] body .modal .settings-tabs .settings-tab.is-active,
+html.has-app-bg[data-theme] body .modal .settings-tabs .settings-tab[aria-selected="true"] {
+    background: rgba(255, 255, 255, 0.18) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.28) !important;
+    font-weight: 700 !important;
+}
+
+html.has-app-bg[data-theme] body .audio-quality-choice span {
+    background: transparent !important;
+}
+
+html.has-app-bg[data-theme] body #right-toolbar-toggle {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+}
+
+/* ===== 排版与布局统一（透明背景 / 深色玻璃模式）=====
+   目标：字号层级统一、行距舒展、间距对齐，
+   列表更容易扫读，卡片视觉重量一致。 */
+html.has-app-bg body {
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: 0.01em;
+}
+
+/* 搜索区 */
+html.has-app-bg body .search-box {
+    padding: 18px 18px 16px !important;
+}
+
+html.has-app-bg body .search-type-switch {
+    padding: 3px !important;
+    gap: 2px !important;
+    border-radius: 12px !important;
+}
+
+html.has-app-bg body .search-type-switch .type-option {
+    padding: 7px 10px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    border-radius: 9px !important;
+    letter-spacing: 0.01em !important;
+}
+
+html.has-app-bg body .input-group {
+    border-radius: 12px !important;
+    padding: 2px 6px 2px 14px !important;
+    margin-top: 12px !important;
+}
+
+html.has-app-bg body .input-group input {
+    font-size: 15px !important;
+    height: 40px !important;
+    letter-spacing: 0.01em !important;
+}
+
+html.has-app-bg body .input-group .search-btn,
+html.has-app-bg body .search-btn {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+/* 快捷入口 */
+html.has-app-bg body .quick-actions {
+    margin-top: 14px !important;
+    gap: 10px 20px !important;
+}
+
+html.has-app-bg body .quick-actions .btn-pill {
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    padding: 6px 4px !important;
+    letter-spacing: 0.01em !important;
+}
+
+html.has-app-bg body .quick-actions .btn-pill i,
+html.has-app-bg body .quick-actions .btn-pill svg {
+    margin-right: 7px !important;
+}
+
+/* 列表表头 */
+html.has-app-bg body .list-header {
+    padding: 10px 14px 9px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.04em !important;
+    color: rgba(255, 255, 255, 0.58) !important;
+}
+
+/* 歌曲行 */
+html.has-app-bg body .song-card {
+    min-height: 54px !important;
+    padding: 10px 14px !important;
+    gap: 12px !important;
+}
+
+html.has-app-bg body .song-card .song-title,
+html.has-app-bg body .song-card .song-title-link {
+    font-size: 13.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+    letter-spacing: 0.005em !important;
+}
+
+html.has-app-bg body .song-card .song-artist,
+html.has-app-bg body .song-card .song-info span,
+html.has-app-bg body .song-card .song-album {
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+    color: rgba(255, 255, 255, 0.62) !important;
+}
+
+html.has-app-bg body .song-info {
+    gap: 4px !important;
+}
+
+html.has-app-bg body .result-count {
+    font-size: 12.5px !important;
+    color: rgba(255, 255, 255, 0.64) !important;
+    letter-spacing: 0.01em !important;
+}
+
+/* 歌单 / 排行榜卡片 */
+html.has-app-bg body .playlist-card,
+html.has-app-bg body .toplist-card {
+    padding: 12px !important;
+    border-radius: 16px !important;
+    gap: 10px !important;
+}
+
+html.has-app-bg body .playlist-title,
+html.has-app-bg body .toplist-title {
+    font-size: 13.5px !important;
+    font-weight: 650 !important;
+    line-height: 1.45 !important;
+    letter-spacing: 0.005em !important;
+    color: #FFFFFF !important;
+}
+
+html.has-app-bg body .playlist-author,
+html.has-app-bg body .playlist-count,
+html.has-app-bg body .playlist-meta,
+html.has-app-bg body .toplist-sub,
+html.has-app-bg body .toplist-meta,
+html.has-app-bg body .toplist-freq-tag {
+    font-size: 11.5px !important;
+    line-height: 1.5 !important;
+    color: rgba(255, 255, 255, 0.60) !important;
+}
+
+html.has-app-bg body .playlist-cover,
+html.has-app-bg body .toplist-cover {
+    border-radius: 12px !important;
+}
+
+html.has-app-bg body .playlist-grid-container,
+html.has-app-bg body .toplist-grid {
+    gap: 14px !important;
+}
+
+/* 右侧工具条 */
+html.has-app-bg body .right-toolbar {
+    padding: 8px !important;
+    gap: 6px !important;
+}
+
+html.has-app-bg body .right-toolbar .rt-btn {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 11px !important;
+    display: grid !important;
+    place-items: center !important;
+}
+
+/* 弹窗排版 */
+html.has-app-bg body .modal {
+    padding: 22px !important;
+}
+
+html.has-app-bg body .modal .modal-header {
+    margin-bottom: 14px !important;
+}
+
+html.has-app-bg body .modal .modal-header h3 {
+    font-size: 17px !important;
+    line-height: 1.35 !important;
+    letter-spacing: -0.2px !important;
+}
+
+html.has-app-bg body .modal .settings-modal-subtitle,
+html.has-app-bg body .modal .utility-modal-subtitle {
+    margin-top: 4px !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+}
+
+html.has-app-bg body .modal .modal-body {
+    padding-top: 2px !important;
+}
+
+html.has-app-bg body .modal .setting-item,
+html.has-app-bg body .modal .cookie-item {
+    padding: 12px 14px !important;
+    margin-bottom: 10px !important;
+}
+
+html.has-app-bg body .modal .setting-toggle-text {
+    font-size: 13.5px !important;
+    line-height: 1.45 !important;
+    letter-spacing: 0.005em !important;
+}
+
+html.has-app-bg body .modal .setting-hint,
+html.has-app-bg body .modal .settings-panel-hint {
+    font-size: 12px !important;
+    line-height: 1.6 !important;
+    color: rgba(255, 255, 255, 0.64) !important;
+    margin-top: 6px !important;
+}
+
+html.has-app-bg body .modal .settings-section-heading {
+    font-size: 12.5px !important;
+    letter-spacing: 0.02em !important;
+}
+
+html.has-app-bg body .modal .settings-tabs {
+    padding: 4px !important;
+    gap: 3px !important;
+    margin-bottom: 14px !important;
+}
+
+html.has-app-bg body .modal .settings-tab {
+    font-size: 12.5px !important;
+    letter-spacing: 0.01em !important;
+}
+
+/* 滚动条：细一点，别抢视觉 */
+html.has-app-bg body *::-webkit-scrollbar {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+html.has-app-bg body *::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18) !important;
+    border-radius: 999px !important;
+}
+
+html.has-app-bg body *::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+
+/* ===== 性能与排版兜底 =====
+   Windows 上大面积的 backdrop-filter 很吃 GPU，弹窗本身已有实底，
+   这里把模糊半径压到很小，视觉几乎不变但滚动明显更顺。 */
+html.has-app-bg body .modal,
+html.has-app-bg[data-theme] body .modal,
+html.has-app-bg[data-theme] body .utility-modal,
+html.has-app-bg[data-theme] body .download-records-modal {
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+html.has-app-bg body .modal-overlay {
+    -webkit-backdrop-filter: blur(3px) !important;
+    backdrop-filter: blur(3px) !important;
+}
+
+/* 列表行：屏幕外的行不再参与渲染，长列表滚动更轻 */
+html.has-app-bg body .song-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 54px;
+    contain: layout paint style;
+}
+
+/* 文字统一不允许跑出容器：该省略的省略，该换行的换行 */
+html.has-app-bg body .song-card,
+html.has-app-bg body .song-info,
+html.has-app-bg body .list-header,
+html.has-app-bg body .playlist-card,
+html.has-app-bg body .toplist-card,
+html.has-app-bg body .search-box,
+html.has-app-bg body .input-group {
+    min-width: 0 !important;
+}
+
+html.has-app-bg body .song-card .song-title,
+html.has-app-bg body .song-card .song-title-link,
+html.has-app-bg body .song-card .song-artist,
+html.has-app-bg body .song-card .song-album,
+html.has-app-bg body .list-header > *,
+html.has-app-bg body .playlist-author,
+html.has-app-bg body .playlist-meta,
+html.has-app-bg body .toplist-sub,
+html.has-app-bg body .toplist-meta {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    max-width: 100% !important;
+}
+
+html.has-app-bg body .playlist-title,
+html.has-app-bg body .toplist-title {
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    word-break: break-word !important;
+    max-width: 100% !important;
+}
+
+html.has-app-bg body .quick-actions .btn-pill,
+html.has-app-bg body .search-type-switch .type-option,
+html.has-app-bg body .playlist-count,
+html.has-app-bg body .toplist-freq-tag,
+html.has-app-bg body .tag {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* 长路径、长链接、长 Cookie 一律换行，不撑破弹窗 */
+html.has-app-bg body .modal p,
+html.has-app-bg body .modal .setting-hint,
+html.has-app-bg body .modal .settings-panel-hint,
+html.has-app-bg body .modal dd,
+html.has-app-bg body .modal td {
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+}
+
+/* 搜索框文字位置：左对齐、留出图标空间，别居中显示 */
+html.has-app-bg body .input-group {
+    align-items: center !important;
+}
+
+html.has-app-bg body .input-group input {
+    text-align: left !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+}
+
+html.has-app-bg body .input-group input::placeholder {
+    color: rgba(255, 255, 255, 0.52) !important;
+    text-align: left !important;
+}
+
+html.has-app-bg body .search-box {
+    text-align: left !important;
+}
+
+/* 右侧工具栏别被窗口边缘切掉 */
+html.has-app-bg body .right-toolbar {
+    max-height: calc(100vh - 32px) !important;
+    box-sizing: border-box !important;
+}
+
+/* ===== 文字排版与溢出收口 =====
+   长标题、长歌手、长描述一律在容器内收住，不允许顶出卡片。 */
+html.has-app-bg body #search-keyword {
+    text-align: left !important;
+}
+
+html.has-app-bg body #search-keyword::placeholder {
+    text-align: left !important;
+}
+
+html.has-app-bg body .song-card > *,
+html.has-app-bg body .song-info,
+html.has-app-bg body .playlist-card > *,
+html.has-app-bg body .toplist-card > * {
+    min-width: 0 !important;
+}
+
+html.has-app-bg body .song-card .song-title,
+html.has-app-bg body .song-card .song-title-link,
+html.has-app-bg body .song-card .song-artist,
+html.has-app-bg body .song-card .song-album,
+html.has-app-bg body .song-info > span,
+html.has-app-bg body .result-count,
+html.has-app-bg body .list-header > *,
+html.has-app-bg body .quick-actions .btn-pill {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+html.has-app-bg body .playlist-title,
+html.has-app-bg body .toplist-title,
+html.has-app-bg body .playlist-author,
+html.has-app-bg body .toplist-sub {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+    overflow: hidden !important;
+    overflow-wrap: anywhere !important;
+}
+
+html.has-app-bg body .song-card .song-list-actions,
+html.has-app-bg body .song-card .btn-circle,
+html.has-app-bg body .song-card .btn-dl {
+    flex: 0 0 auto !important;
+}
+
+/* 长的路径 / URL / Cookie 一律换行，不撑破弹窗 */
+html.has-app-bg body .modal p,
+html.has-app-bg body .modal code,
+html.has-app-bg body .modal td,
+html.has-app-bg body .setting-hint {
+    overflow-wrap: anywhere !important;
+}
+
+/* ===== 性能：长列表离屏元素不再参与布局绘制 ===== */
+html.has-app-bg body .song-card {
+    content-visibility: auto !important;
+    contain-intrinsic-size: auto 54px !important;
+}
+
+html.has-app-bg body .playlist-card,
+html.has-app-bg body .toplist-card {
+    content-visibility: auto !important;
+    contain-intrinsic-size: auto 280px !important;
+}
+
+/* 窗口本来就是半透明层，再叠大半径模糊非常吃 GPU，收到够用即可 */
+html.has-app-bg body .modal,
+html.has-app-bg[data-theme] body .modal {
+    -webkit-backdrop-filter: blur(12px) saturate(1.1) !important;
+    backdrop-filter: blur(12px) saturate(1.1) !important;
+}
+
+/* ===== 收口修补：色板别被透明化规则覆盖，提示条挪到不挡内容的位置 ===== */
+html.has-app-bg[data-theme] body .accent-preset {
+    background: var(--swatch) !important;
+    border: 2px solid rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+
+html.has-app-bg[data-theme] body .accent-preset.is-selected {
+    box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--swatch), 0 4px 10px rgba(0, 0, 0, 0.4) !important;
+}
+
+html.has-app-bg[data-theme] body .app-toast-container {
+    left: 50% !important;
+    right: auto !important;
+    bottom: 92px !important;
+    transform: translateX(-50%) !important;
+    align-items: center !important;
+}
+
+html.has-app-bg[data-theme] body .app-toast {
+    width: min(340px, calc(100vw - 40px)) !important;
+}
+
+/* 色板还原（自动生成的规则里含 ID 选择器，这里需要同级特异性） */
+html.has-app-bg[data-theme] body #cookieModal .accent-preset,
+html.has-app-bg[data-theme] body #cookieModal .accent-presets .accent-preset {
+    background: var(--swatch) !important;
+    background-image: none !important;
+    border: 2px solid rgba(255, 255, 255, 0.92) !important;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+}
+
+html.has-app-bg[data-theme] body #cookieModal .accent-preset.is-selected {
+    box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--swatch), 0 4px 10px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* 背景模式下主题固定为深色，下拉框也同步显示，避免"显示浅色其实是深色" */
+html.has-app-bg[data-theme] body #cookieModal #setting-theme-mode {
+    color: #FFFFFF !important;
+}
+
+/* 提示条固定在右下角，不要居中挡住内容 */
+html.has-app-bg[data-theme] body .app-toast-container {
+    left: auto !important;
+    right: 20px !important;
+    bottom: 104px !important;
+    transform: none !important;
+    align-items: flex-end !important;
+}
+
+html.has-app-bg[data-theme] body .app-toast {
+    width: min(320px, calc(100vw - 40px)) !important;
+}
