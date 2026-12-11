@@ -1,9 +1,11 @@
-# Soda Music Downloader v1.3.1
+# TvT Music v1.3.3
 
 ## 本版重点
 
-- 整合包发布：新增 `Soda-Music-Downloader-v1.3.1-win64.zip`，解压即用。包内自带一份 Node 运行时（runtime/node.exe），启动时自动链接到各插件目录，用户不用装 Node.js 就能跑本机音源服务（酷我/酷狗/咪咕）和 LX 音源插件；同时带上网易云 UNM 解锁、落雪 LX 音源（fish / suyin / qingliang / feidao 等）与使用说明。
-- 检查更新彻底修好：版本号在打包时由 CI 按 tag 自动写入（-ldflags -X），打包出来的程序永远自报自己的版本；检查更新接口新增 version_match 与 status_text，明确返回「是否与仓库一致」，不再出现装的就是最新版却一直提示有新版本的死循环；「推荐下载」固定指向桌面版 Soda.Music.Downloader.exe。
+- **更名为 TvT Music**：窗口标题、程序名、安装包名、界面文案、版本资源全部换成 TvT Music；任务管理器不再显示网址（旧版 exe 的 FileDescription 误填成了仓库链接），现在显示 `TvT Music`。
+- **升级兼容**：一键升级同时认新名 `TvT Music.exe` 与旧名 `Soda Music Downloader.exe`，1.3.1 的老用户也能直接升上来。
+- 整合包发布：新增 `TvT-Music-v1.3.3-win64.zip`，解压即用。包内自带一份 Node 运行时（runtime/node.exe），启动时自动链接到各插件目录，用户不用装 Node.js 就能跑本机音源服务（酷我/酷狗/咪咕）和 LX 音源插件；同时带上网易云 UNM 解锁、落雪 LX 音源（fish / suyin / qingliang / feidao 等）与使用说明。
+- 检查更新彻底修好：版本号在打包时由 CI 按 tag 自动写入（-ldflags -X），打包出来的程序永远自报自己的版本；检查更新接口新增 version_match 与 status_text，明确返回「是否与仓库一致」，不再出现装的就是最新版却一直提示有新版本的死循环；「推荐下载」固定指向桌面版 TvT.Music.exe。
 - **懒人模式整轮提速**：探测预算自适应（上次耗时×2+600ms），并发 8，冷启动从 11.3s 降到 3.2s；命中缓存 13ms 秒回，重启后靠磁盘快照 256ms 出结果。
 - **慢源两段式补测**：首轮超时的源不拖首屏，后台并发 3 补测，测通后自动补进可用列表并回写缓存。
 - **本机服务面板**：系统设置 → 平台 Cookie 底部新增两行，状态 + 「启动服务 / 暂停服务」成对按钮，任一行都可控制对应本机进程。
@@ -19,9 +21,9 @@
 
 ## 下载说明
 
-- `Soda Music Downloader.exe`：图形界面主程序
+- `TvT Music.exe`：图形界面主程序
 - `music-dl.exe`：命令行版
-- `Soda-Music-Downloader-v1.3.0-win64.zip`：整合包，含主程序、命令行版、音源插件和两个本机服务，解压即用（本机服务需要安装 Node.js）
+- `TvT-Music-v1.3.0-win64.zip`：整合包，含主程序、命令行版、音源插件和两个本机服务，解压即用（本机服务需要安装 Node.js）
 
 ## 安装
 

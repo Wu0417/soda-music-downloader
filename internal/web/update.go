@@ -450,7 +450,7 @@ func updateAssetPreferenceScore(name string) int {
 		score += 15
 	}
 
-	// 桌面版主程序（Soda Music Downloader.exe）永远优先于命令行版（music-dl.exe）。
+	// 桌面版主程序（TvT Music.exe）永远优先于命令行版（music-dl.exe）。
 	// 附件名在不同流水线里可能是空格、点号或下划线，这里先归一化再判断。
 	if isDesktopLikeAssetName(name) {
 		score += 45
@@ -488,13 +488,15 @@ func updateAssetPreferenceScore(name string) int {
 }
 
 // isDesktopLikeAssetName 判断发布附件是不是桌面版主程序。
-// 兼容 "Soda Music Downloader.exe"、"Soda.Music.Downloader.exe" 等各种写法。
+// 兼容 "TvT Music.exe"、"TvT.Music.exe" 以及旧名 "Soda Music Downloader.exe" 等各种写法。
 func isDesktopLikeAssetName(name string) bool {
 	normalized := strings.NewReplacer(" ", "", ".", "", "-", "", "_", "").Replace(strings.ToLower(strings.TrimSpace(name)))
 	if !strings.HasSuffix(normalized, "exe") {
 		return false
 	}
-	return strings.Contains(normalized, "sodamusicdownloader") || strings.Contains(normalized, "downloader")
+	return strings.Contains(normalized, "tvtmusic") ||
+		strings.Contains(normalized, "sodamusicdownloader") ||
+		strings.Contains(normalized, "downloader")
 }
 
 func currentExecutableName() string {

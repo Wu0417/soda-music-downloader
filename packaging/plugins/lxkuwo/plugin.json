@@ -1,7 +1,7 @@
 {
   "id": "lxkuwo",
   "name": "酷我·直链（LX/Meting）",
-  "author": "Soda Music Downloader",
+  "author": "TvT Music",
   "homepage": "https://github.com/lyswhut/lx-music-source",
   "command": ["plugin.exe"],
   "timeout_ms": 9000,

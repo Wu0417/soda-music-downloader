@@ -41,7 +41,7 @@ func main() {
 		Debug:     false,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Soda Music Downloader",
+			Title:  "TvT Music",
 			Width:  1350,
 			Height: 780,
 			IconId: 2, // icon resource id

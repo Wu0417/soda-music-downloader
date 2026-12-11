@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * LX(落雪) 音源 -> Soda Music Downloader 插件适配垫片  v3
+ * LX(落雪) 音源 -> TvT Music 插件适配垫片  v3
  *
  * 严格按 LX 自定义源文档实现宿主侧 API：
  *   https://lxmusic.toside.cn/desktop/custom-source

@@ -7035,8 +7035,8 @@ function updateVersionLabels(version) {
   const label = version ? `v${version}` : "";
   if (!label) return;
   const title = document.getElementById("appUpdateTitle");
-  if (title && /^关于 Soda Music Downloader/.test(title.textContent || "")) {
-    title.textContent = `关于 Soda Music Downloader ${label}`;
+  if (title && /^关于 TvT Music/.test(title.textContent || "")) {
+    title.textContent = `关于 TvT Music ${label}`;
   }
 }
 
@@ -7240,7 +7240,7 @@ function openUpdateModal(updateInfo = null) {
     const title = document.getElementById("appUpdateTitle");
     const summary = document.getElementById("appUpdateSummary");
     if (title) {
-      title.textContent = `关于 Soda Music Downloader v${updateInfo.current_version || "-"}`;
+      title.textContent = `关于 TvT Music v${updateInfo.current_version || "-"}`;
     }
     if (summary) {
       summary.textContent = `当前版本 v${updateInfo.current_version || "-"}，GitHub 最新版本 v${updateInfo.latest_version || "-"}`;
@@ -7253,7 +7253,7 @@ function openUpdateModal(updateInfo = null) {
 
 async function openAboutAppModal() {
   const title = document.getElementById("appUpdateTitle");
-  if (title) title.textContent = "关于 Soda Music Downloader";
+  if (title) title.textContent = "关于 TvT Music";
   const summary = document.getElementById("appUpdateSummary");
   if (summary) summary.textContent = "正在读取 GitHub 版本信息...";
   openUpdateModal();
@@ -14204,8 +14204,8 @@ function applyAboutVersionLabel(info) {
   if (!label) return;
   const current = String((info && info.current_version) || "").trim();
   label.textContent = current
-    ? `Soda Music Downloader v${current}`
-    : "Soda Music Downloader";
+    ? `TvT Music v${current}`
+    : "TvT Music";
 }
 
 function syncAutoCheckUpdateControl() {
@@ -14252,7 +14252,7 @@ async function openDataFolder() {
 
 function buildDiagnosticsText() {
   const info = [
-    `Soda Music Downloader v${document.getElementById("setting-update-version")?.textContent?.replace(/^.*v/, "") || "-"}`,
+    `TvT Music v${document.getElementById("setting-update-version")?.textContent?.replace(/^.*v/, "") || "-"}`,
     `版本状态：${document.getElementById("setting-update-status-text")?.textContent?.trim() || "-"}`,
     `系统：${navigator.platform || "-"} / ${navigator.userAgent || "-"}`,
     `页面：${location.href}`,

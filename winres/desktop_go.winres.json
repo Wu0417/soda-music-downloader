@@ -43,23 +43,23 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "1.0.0.1",
-          "product_version": "v1.0.0",
-          "timestamp": "2026-12-06T02:30:15+08:00"
+          "file_version": "1.3.3.0",
+          "product_version": "v1.3.3",
+          "timestamp": "2026-12-11T17:35:26+08:00"
         },
         "info": {
           "0409": {
-            "Comments": "A complete, engineered Go music download project with CLI and Web interface",
-            "CompanyName": "guohuiyuan",
-            "FileDescription": "https://github.com/guohuiyuan/go-music-dl",
-            "FileVersion": "1.0.0.1",
-            "InternalName": "music-dl-desktop-go",
-            "LegalCopyright": "(c) 2026 guohuiyuan. All Rights Reserved.",
+            "Comments": "TvT Music - 多平台音乐搜索与下载",
+            "CompanyName": "TvT Music",
+            "FileDescription": "TvT Music",
+            "FileVersion": "1.3.3.0",
+            "InternalName": "tvt-music-desktop",
+            "LegalCopyright": "(c) 2026 TvT Music",
             "LegalTrademarks": "",
-            "OriginalFilename": "music-dl-desktop-go.exe",
+            "OriginalFilename": "TvT Music.exe",
             "PrivateBuild": "",
-            "ProductName": "Go Music DL",
-            "ProductVersion": "v1.0.0",
+            "ProductName": "TvT Music",
+            "ProductVersion": "v1.3.3",
             "SpecialBuild": ""
           }
         }

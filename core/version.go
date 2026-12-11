@@ -7,4 +7,4 @@ package core
 // 覆盖；本地 `go build` 时保留下面的默认值。
 // 因此发布出来的每个版本都会自报自己的 tag，检查更新时不会出现
 // 「装的明明是最新版却一直提示有新版本」的情况。
-var AppVersion = "1.3.1"
+var AppVersion = "1.3.3"

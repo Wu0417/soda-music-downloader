@@ -71,7 +71,7 @@ func flacLE32(value uint32) []byte {
 }
 
 func readVorbisComment(data []byte) (string, []string) {
-	vendor := "Soda Music Downloader"
+	vendor := "TvT Music"
 	entries := make([]string, 0, 8)
 	if len(data) < 4 {
 		return vendor, entries

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * LX(落雪) 音源 -> Soda Music Downloader 插件适配垫片  v2
+ * LX(落雪) 音源 -> TvT Music 插件适配垫片  v2
  *
  * 用法:
  *   node.exe lx-shim.js <target.js> [platform] [search.js] [searchPlatform]

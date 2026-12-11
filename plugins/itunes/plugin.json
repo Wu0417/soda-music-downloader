@@ -1,7 +1,7 @@
 {
   "id": "itunes",
   "name": "iTunes（试听）",
-  "author": "Soda Music Downloader",
+  "author": "TvT Music",
   "homepage": "https://itunes.apple.com",
   "command": ["plugin.exe"],
   "timeout_ms": 9000,

@@ -69,7 +69,7 @@ jobs:
       - name: Build Desktop
         env:
           CGO_ENABLED: '0'
-        run: go build -trimpath -ldflags="-H windowsgui -X github.com/guohuiyuan/go-music-dl/core.AppVersion=${{ steps.ver.outputs.ver }} -s -w" -o "Soda Music Downloader.exe" ./desktop_go
+        run: go build -trimpath -ldflags="-H windowsgui -X github.com/guohuiyuan/go-music-dl/core.AppVersion=${{ steps.ver.outputs.ver }} -s -w" -o "TvT Music.exe" ./desktop_go
 
       - name: Verify version stamp
         shell: pwsh
@@ -97,10 +97,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $name = "TvT-Music-${{ steps.ver.outputs.tag }}"
           $pkg = "portable\$name"
           New-Item -ItemType Directory -Force -Path "$pkg\plugins", "$pkg\node-src", "$pkg\node-unm", "$pkg\runtime" | Out-Null
-          Copy-Item 'Soda Music Downloader.exe' $pkg -Force
+          Copy-Item 'TvT Music.exe' $pkg -Force
           Copy-Item 'music-dl.exe' $pkg -Force
           Copy-Item 'packaging\app.ico' $pkg -Force
           Get-ChildItem 'packaging' -Filter '*.txt' -File | Copy-Item -Destination $pkg -Force
@@ -130,7 +130,7 @@ jobs:
           Expand-Archive node-runtime.zip -DestinationPath node-tmp -Force
           $nodeExe = Get-ChildItem node-tmp -Recurse -Filter node.exe | Select-Object -First 1
           if (-not $nodeExe) { throw 'node.exe not found in runtime package' }
-          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $name = "TvT-Music-${{ steps.ver.outputs.tag }}"
           New-Item -ItemType Directory -Force -Path "portable\$name\runtime" | Out-Null
           Copy-Item $nodeExe.FullName "portable\$name\runtime\node.exe" -Force
           & "portable\$name\runtime\node.exe" -v
@@ -138,7 +138,7 @@ jobs:
       - name: Install UNM node deps
         shell: pwsh
         run: |
-          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $name = "TvT-Music-${{ steps.ver.outputs.tag }}"
           $dir = "portable\$name\node-unm"
           $app = "$dir\node_modules\@unblockneteasemusic\server\precompiled\app.js"
           foreach ($reg in @('https://registry.npmmirror.com', 'https://registry.npmjs.org')) {
@@ -154,9 +154,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $name = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}"
+          $name = "TvT-Music-${{ steps.ver.outputs.tag }}"
           $pkg = "portable\$name"
-          $zip = "Soda-Music-Downloader-${{ steps.ver.outputs.tag }}-win64.zip"
+          $zip = "TvT-Music-${{ steps.ver.outputs.tag }}-win64.zip"
           if (Test-Path $zip) { Remove-Item $zip -Force }
           $zipAbs = Join-Path (Get-Location) $zip
           $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
@@ -179,14 +179,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: Soda Music Downloader ${{ steps.ver.outputs.tag }}
+          name: TvT Music ${{ steps.ver.outputs.tag }}
           draft: false
           prerelease: false
           body_path: packaging/release-notes.md
           files: |
             music-dl.exe
-            Soda Music Downloader.exe
-            Soda-Music-Downloader-${{ steps.ver.outputs.tag }}-win64.zip
+            TvT Music.exe
+            TvT-Music-${{ steps.ver.outputs.tag }}-win64.zip
 
       # 只保留最新一版：删掉除本次 tag 之外的所有 Release（含其附件），tag 保留便于追溯。
       - name: Prune old releases

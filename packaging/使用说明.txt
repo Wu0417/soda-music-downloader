@@ -1,6 +1,6 @@
-﻿Soda Music Downloader v1.3.1
+﻿TvT Music v1.3.3
 
-运行：双击 "Soda Music Downloader.exe"
+运行：双击 "TvT Music.exe"
 无需安装，解压即用；本机音源和本机服务都能直接用，不必先装 Node.js。
 
 目录说明：

@@ -147,7 +147,7 @@ func TestFetchLatestGitHubReleaseFallsBackWhenProxyFails(t *testing.T) {
 }
 
 func TestUpdateDownloadCandidatesPreferProxyThenOriginThenMirrors(t *testing.T) {
-	asset := "https://github.com/Wu0417/soda-music-downloader/releases/download/v1.2.6/Soda.Music.Downloader.exe"
+	asset := "https://github.com/Wu0417/soda-music-downloader/releases/download/v1.2.6/TvT.Music.exe"
 
 	withProxy := updateDownloadCandidates(asset, true, "https://proxy.example.com/")
 	if len(withProxy) != 2+len(updateDownloadMirrors) {
@@ -179,9 +179,9 @@ func TestUpdateDownloadCandidatesPreferProxyThenOriginThenMirrors(t *testing.T) 
 }
 
 const (
-	rankFastURL = "https://fast.example/Soda.Music.Downloader.exe"
-	rankSlowURL = "https://slow.example/Soda.Music.Downloader.exe"
-	rankDeadURL = "https://dead.example/Soda.Music.Downloader.exe"
+	rankFastURL = "https://fast.example/TvT.Music.exe"
+	rankSlowURL = "https://slow.example/TvT.Music.exe"
+	rankDeadURL = "https://dead.example/TvT.Music.exe"
 )
 
 // TestRankUpdateCandidatesPrefersFastest 用可注入的探针结果校验排序规则：

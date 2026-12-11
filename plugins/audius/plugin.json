@@ -1,7 +1,7 @@
 {
   "id": "audius",
   "name": "Audius",
-  "author": "Soda Music Downloader",
+  "author": "TvT Music",
   "homepage": "https://audius.co",
   "command": ["plugin.exe"],
   "timeout_ms": 12000,

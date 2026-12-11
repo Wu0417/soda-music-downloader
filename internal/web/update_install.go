@@ -26,7 +26,25 @@ import (
 // 一键升级（静默升级）：下载最新发布里的桌面程序，校验大小与 SHA256 后替换自身并重启。
 // 下载、校验、替换都在后台跑，前端通过 /app_update/install/status 轮询进度。
 
-const desktopExeName = "Soda Music Downloader.exe"
+const desktopExeName = "TvT Music.exe"
+
+// legacyDesktopExeNames 是改名（TvT Music）之前的旧文件名。
+// 保留它们是为了让仍在跑旧版桌面程序的用户也能一键升级到新版。
+var legacyDesktopExeNames = []string{"Soda Music Downloader.exe", "Soda.Music.Downloader.exe"}
+
+// isDesktopExecutableName 判断当前进程文件名是不是桌面版主程序（新旧名字都认）。
+func isDesktopExecutableName(name string) bool {
+	base := filepath.Base(strings.TrimSpace(name))
+	if strings.EqualFold(base, desktopExeName) {
+		return true
+	}
+	for _, legacy := range legacyDesktopExeNames {
+		if strings.EqualFold(base, legacy) {
+			return true
+		}
+	}
+	return false
+}
 
 type updateInstallState struct {
 	mu         sync.Mutex
@@ -128,7 +146,7 @@ func handleInstallUpdate(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "无法定位当前程序路径"})
 		return
 	}
-	if !strings.EqualFold(filepath.Base(selfPath), desktopExeName) {
+	if !isDesktopExecutableName(selfPath) {
 		c.JSON(http.StatusNotImplemented, gin.H{"error": "当前运行的是命令行版本，请手动下载新版桌面程序"})
 		return
 	}
@@ -245,8 +263,15 @@ func pickDesktopAsset(release *githubRelease) (string, int64, string) {
 		}
 	}
 	for _, asset := range release.Assets {
+		// GitHub 会把附件名里的空格换成点，所以这里先去掉分隔符再判断。
 		name := strings.ToLower(strings.TrimSpace(asset.Name))
-		if strings.HasSuffix(name, ".exe") && strings.Contains(name, "downloader") {
+		normalized := strings.NewReplacer(" ", "", ".", "", "-", "", "_", "").Replace(name)
+		if !strings.HasSuffix(normalized, "exe") {
+			continue
+		}
+		if strings.Contains(normalized, "tvtmusic") ||
+			strings.Contains(normalized, "downloader") ||
+			strings.Contains(normalized, "sodamusic") {
 			return strings.TrimSpace(asset.BrowserDownloadURL), asset.Size, strings.TrimSpace(asset.Digest)
 		}
 	}
