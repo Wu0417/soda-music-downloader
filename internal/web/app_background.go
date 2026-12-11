@@ -113,6 +113,7 @@ func uploadAppBackground(c *gin.Context) {
 	}
 
 	settings.BackgroundImage = name
+	settings.BackgroundFollowDesktop = false
 	if settings.BackgroundOpacity < 10 {
 		settings.BackgroundOpacity = core.DefaultAppBackgroundOpacity
 	}
@@ -132,6 +133,7 @@ func uploadAppBackground(c *gin.Context) {
 func clearAppBackground(c *gin.Context) {
 	settings := core.GetWebSettings()
 	settings.BackgroundImage = ""
+	settings.BackgroundFollowDesktop = false
 	if err := core.SaveWebSettings(settings); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -139,4 +141,47 @@ func clearAppBackground(c *gin.Context) {
 	_ = core.ClearAppBackground()
 	notifyDesktopSettingsObserver(core.GetWebSettings())
 	c.JSON(http.StatusOK, gin.H{"ok": true, "settings": publicWebSettingsPayload()})
+}
+// useDesktopBackground 把当前桌面壁纸抓下来当应用背景，并记住「跟随桌面」。
+func useDesktopBackground(c *gin.Context) {
+	name, err := core.CaptureDesktopBackground()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	settings := core.GetWebSettings()
+	settings.BackgroundImage = name
+	settings.BackgroundFollowDesktop = true
+	if settings.BackgroundOpacity < 10 {
+		settings.BackgroundOpacity = core.DefaultAppBackgroundOpacity
+	}
+	if err := core.SaveWebSettings(settings); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	notifyDesktopSettingsObserver(core.GetWebSettings())
+	c.JSON(http.StatusOK, gin.H{
+		"ok":       true,
+		"name":     name,
+		"url":      RoutePrefix + "/background?name=" + name,
+		"settings": publicWebSettingsPayload(),
+	})
+}
+
+// SyncDesktopBackgroundOnStartup 在开启「跟随桌面」时启动即刷新一次壁纸，
+// 用户换了壁纸重启后也能自动跟上。失败不影响启动。
+func SyncDesktopBackgroundOnStartup() {
+	settings := core.GetWebSettings()
+	if !settings.BackgroundFollowDesktop {
+		return
+	}
+	name, err := core.CaptureDesktopBackground()
+	if err != nil || name == "" {
+		return
+	}
+	if name == settings.BackgroundImage {
+		return
+	}
+	settings.BackgroundImage = name
+	_ = core.SaveWebSettings(settings)
 }

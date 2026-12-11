@@ -1,8 +1,6 @@
-/* ============================================================
-   TvT Music · iOS 简洁风皮肤
-   仅视觉层：只覆盖颜色、圆角、间距与质感，不改动任何功能与交互逻辑。
-   加载顺序在所有原样式之后，逐条覆盖。
-   ============================================================ */
+﻿/* ============================================================
+   TvT Music 路 iOS 绠€娲侀鐨偆
+   浠呰瑙夊眰锛氬彧瑕嗙洊棰滆壊銆佸渾瑙掋€侀棿璺濅笌璐ㄦ劅锛屼笉鏀瑰姩浠讳綍鍔熻兘涓庝氦浜掗€昏緫銆?   鍔犺浇椤哄簭鍦ㄦ墍鏈夊師鏍峰紡涔嬪悗锛岄€愭潯瑕嗙洊銆?   ============================================================ */
 
 :root {
     --primary-color: #007AFF;
@@ -52,7 +50,7 @@ html[data-theme="dark"] {
     --ios-fill: #1C1C1E;
 }
 
-/* ---------- 基础排版 ---------- */
+/* ---------- 鍩虹鎺掔増 ---------- */
 body {
     background: var(--bg-color) !important;
     background-image: none !important;
@@ -66,10 +64,10 @@ body {
 
 .container { max-width: 780px; }
 
-/* 顶部进度条 */
+/* 椤堕儴杩涘害鏉?*/
 .nav-progress-bar { background: var(--ios-blue) !important; height: 2px; }
 
-/* ---------- 主卡片 ---------- */
+/* ---------- 涓诲崱鐗?---------- */
 .search-box {
     background: var(--card-bg) !important;
     border: none !important;
@@ -79,7 +77,7 @@ body {
     padding: 26px 24px 22px !important;
 }
 
-/* ---------- 品牌标题 ---------- */
+/* ---------- 鍝佺墝鏍囬 ---------- */
 .brand-title {
     text-align: center;
     margin: 0 0 4px 0 !important;
@@ -105,7 +103,7 @@ body {
     letter-spacing: 0;
 }
 
-/* ---------- 搜索类型：iOS 分段控件 ---------- */
+/* ---------- 鎼滅储绫诲瀷锛歩OS 鍒嗘鎺т欢 ---------- */
 .search-type-switch {
     display: flex !important;
     gap: 0 !important;
@@ -148,7 +146,7 @@ html[data-theme="dark"] .search-type-switch .type-option input:checked + span { 
 }
 .search-type-switch .type-option:hover { color: var(--text-main) !important; }
 
-/* ---------- 搜索输入：iOS 搜索栏 ---------- */
+/* ---------- 鎼滅储杈撳叆锛歩OS 鎼滅储鏍?---------- */
 .input-group {
     display: flex;
     align-items: center;
@@ -192,7 +190,7 @@ html[data-theme="dark"] .search-type-switch .type-option input:checked + span { 
 .search-btn:hover:not(:disabled) { background: #0062CC !important; transform: none !important; box-shadow: none !important; }
 .search-btn:active:not(:disabled) { transform: scale(0.94) !important; }
 
-/* ---------- 快捷入口：iOS 胶囊 ---------- */
+/* ---------- 蹇嵎鍏ュ彛锛歩OS 鑳跺泭 ---------- */
 .quick-actions { justify-content: center !important; gap: 8px !important; margin-bottom: 4px; }
 .quick-actions .btn-pill,
 .batch-actions .btn-pill {
@@ -216,7 +214,7 @@ html[data-theme="dark"] .search-type-switch .type-option input:checked + span { 
 }
 html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !important; }
 
-/* ---------- 搜索源设置 ---------- */
+/* ---------- 鎼滅储婧愯缃?---------- */
 .source-selector { margin-top: 18px; }
 .source-header { border-bottom: none !important; padding-bottom: 0 !important; margin-bottom: 10px !important; }
 .source-title { font-size: 12px !important; font-weight: 600 !important; color: var(--text-sub) !important; letter-spacing: 0.02em; }
@@ -241,7 +239,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
 }
 .source-checkbox:checked + .source-card .source-name { color: var(--ios-blue) !important; }
 
-/* ---------- 列表标题栏 ---------- */
+/* ---------- 鍒楄〃鏍囬鏍?---------- */
 .list-header {
     background: transparent !important;
     border: none !important;
@@ -255,7 +253,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
 .list-header .result-count .count { color: var(--text-main) !important; }
 .page-summary { color: var(--text-sub) !important; }
 
-/* ---------- 歌曲列表：iOS 分组列表 ---------- */
+/* ---------- 姝屾洸鍒楄〃锛歩OS 鍒嗙粍鍒楄〃 ---------- */
 .result-list {
     gap: 0 !important;
     background: var(--card-bg);
@@ -292,7 +290,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
 .tag-src { background: rgba(var(--primary-rgb), 0.1) !important; color: var(--ios-blue) !important; }
 .tag-preview { background: #F2E9FF !important; color: #7A3FE4 !important; }
 
-/* 行内圆形按钮 */
+/* 琛屽唴鍦嗗舰鎸夐挳 */
 .btn-circle {
     width: 32px !important;
     height: 32px !important;
@@ -314,7 +312,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
 .btn-fav { background: #FFF0F0 !important; color: #FF3B30 !important; border: none !important; }
 .btn-delete-local { background: #FFF0F0 !important; color: #FF3B30 !important; border: none !important; }
 
-/* ---------- 歌单 / 榜单卡片 ---------- */
+/* ---------- 姝屽崟 / 姒滃崟鍗＄墖 ---------- */
 .playlist-grid-container { gap: 14px !important; }
 .playlist-card, .toplist-card {
     background: var(--card-bg) !important;
@@ -331,7 +329,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
 .playlist-title, .toplist-title { font-size: 13px !important; font-weight: 600 !important; }
 .playlist-author, .playlist-count, .toplist-sub { font-size: 11.5px !important; color: var(--text-sub) !important; }
 
-/* 分类、排行榜 chips */
+/* 鍒嗙被銆佹帓琛屾 chips */
 .category-chip, .category-source-tab {
     border-radius: 999px !important;
     border: 1px solid var(--ios-sep) !important;
@@ -346,7 +344,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
     color: #fff !important;
 }
 
-/* ---------- 分页 ---------- */
+/* ---------- 鍒嗛〉 ---------- */
 .pagination-bar {
     background: transparent !important;
     border: none !important;
@@ -366,7 +364,7 @@ html[data-theme="dark"] .quick-actions .btn-pill:hover { background: #2C2C2E !im
 }
 .pagination-bar .btn-pill:disabled { opacity: 0.42 !important; filter: none !important; }
 
-/* ---------- 右侧悬浮工具栏：毛玻璃胶囊 ---------- */
+/* ---------- 鍙充晶鎮诞宸ュ叿鏍忥細姣涚幓鐠冭兌鍥?---------- */
 .right-toolbar {
     background: rgba(255, 255, 255, 0.72) !important;
     backdrop-filter: saturate(180%) blur(20px);
@@ -412,7 +410,7 @@ html[data-theme="dark"] .right-toolbar { background: rgba(28, 28, 30, 0.72) !imp
 }
 #auth-float-form.auth-login button:hover { background: rgba(120, 120, 128, 0.12) !important; color: var(--ios-blue) !important; transform: none !important; }
 
-/* ---------- 批量操作条 ---------- */
+/* ---------- 鎵归噺鎿嶄綔鏉?---------- */
 .batch-toolbar {
     border: 1px solid var(--ios-sep) !important;
     border-radius: 14px !important;
@@ -421,7 +419,7 @@ html[data-theme="dark"] .right-toolbar { background: rgba(28, 28, 30, 0.72) !imp
     padding: 12px 16px !important;
 }
 
-/* ---------- 弹窗 / 设置面板：iOS Sheet ---------- */
+/* ---------- 寮圭獥 / 璁剧疆闈㈡澘锛歩OS Sheet ---------- */
 .modal-overlay {
     background: rgba(0, 0, 0, 0.28) !important;
     backdrop-filter: blur(8px) !important;
@@ -445,7 +443,7 @@ html[data-theme="dark"] .right-toolbar { background: rgba(28, 28, 30, 0.72) !imp
 }
 .modal-close:hover { background: #E4E4E9; color: var(--text-sub) !important; }
 
-/* 设置项列表 */
+/* 璁剧疆椤瑰垪琛?*/
 .setting-item, .setting-link-row, .audio-quality-source-row, .shortcut-setting-row {
     border-radius: 12px !important;
     border-color: var(--ios-sep) !important;
@@ -464,11 +462,11 @@ html[data-theme="dark"] .right-toolbar { background: rgba(28, 28, 30, 0.72) !imp
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
 }
 
-/* iOS 开关（沿用原结构，只改配色与比例） */
+/* iOS 寮€鍏筹紙娌跨敤鍘熺粨鏋勶紝鍙敼閰嶈壊涓庢瘮渚嬶級 */
 .setting-switch { background: #E5E5EA !important; }
 .setting-toggle input[type="checkbox"]:checked + .setting-switch { background: #34C759 !important; }
 
-/* 表单控件统一 */
+/* 琛ㄥ崟鎺т欢缁熶竴 */
 input[type="text"], input[type="password"], input[type="number"], select, textarea {
     border-radius: 10px !important;
     border: 1px solid var(--ios-sep) !important;
@@ -483,7 +481,7 @@ input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:f
 }
 .cookie-item input, .cookie-item select { background: var(--ios-fill) !important; border-color: transparent !important; }
 
-/* 主行动按钮 */
+/* 涓昏鍔ㄦ寜閽?*/
 .btn-save, .auth-submit, .cookie-qr-btn, .btn-pill-primary {
     background: var(--ios-blue) !important;
     color: #fff !important;
@@ -494,7 +492,7 @@ input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:f
 }
 .btn-save:hover, .auth-submit:hover, .btn-pill-primary:hover { background: #0062CC !important; transform: none !important; }
 
-/* 提示 / 空态 */
+/* 鎻愮ず / 绌烘€?*/
 .no-results {
     background: var(--card-bg) !important;
     border: none !important;
@@ -509,7 +507,7 @@ input[type="text"]:focus, input[type="password"]:focus, select:focus, textarea:f
     color: #FF3B30 !important;
 }
 
-/* ---------- 底部播放器：iOS 毛玻璃 ---------- */
+/* ---------- 搴曢儴鎾斁鍣細iOS 姣涚幓鐠?---------- */
 .aplayer.aplayer-fixed {
     background: rgba(255, 255, 255, 0.92) !important;
     backdrop-filter: saturate(180%) blur(24px);
@@ -545,13 +543,13 @@ html[data-theme="dark"] .aplayer.aplayer-fixed { background: rgba(28, 28, 30, 0.
 }
 .aplayer .aplayer-lrc p { color: var(--ios-blue) !important; }
 
-/* 迷你播放器（左下角收起态） */
+/* 杩蜂綘鎾斁鍣紙宸︿笅瑙掓敹璧锋€侊級 */
 .aplayer.aplayer-fixed.aplayer-narrow { border-radius: 0 16px 0 0 !important; }
 .aplayer.aplayer-fixed.aplayer-narrow .aplayer-pic { border-radius: 0 16px 0 0 !important; }
 .aplayer.aplayer-fixed.aplayer-narrow .aplayer-body { border-radius: 0 16px 0 0 !important; }
 .aplayer.aplayer-fixed.aplayer-narrow .aplayer-miniswitcher { border-radius: 0 16px 16px 0 !important; }
 
-/* ---------- 滚动条 ---------- */
+/* ---------- 婊氬姩鏉?---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
@@ -562,7 +560,7 @@ html[data-theme="dark"] .aplayer.aplayer-fixed { background: rgba(28, 28, 30, 0.
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(120, 120, 128, 0.5); background-clip: content-box; }
 
-/* ---------- 窄屏 ---------- */
+/* ---------- 绐勫睆 ---------- */
 @media (max-width: 768px) {
     body { padding: 14px 12px 140px !important; }
     .search-box { padding: 20px 16px 16px !important; border-radius: 16px !important; }
@@ -570,7 +568,7 @@ html[data-theme="dark"] .aplayer.aplayer-fixed { background: rgba(28, 28, 30, 0.
     .source-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)) !important; }
     .right-toolbar { right: 8px; }
 }
-/* 源卡片选中态不要浏览器默认焦点黑框 */
+/* 婧愬崱鐗囬€変腑鎬佷笉瑕佹祻瑙堝櫒榛樿鐒︾偣榛戞 */
 .source-checkbox:focus,
 .source-checkbox:focus-visible,
 .source-checkbox:active + .source-card,
@@ -578,9 +576,8 @@ html[data-theme="dark"] .aplayer.aplayer-fixed { background: rgba(28, 28, 30, 0.
     outline: none !important;
     box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.18) !important;
 }
-/* ================= 界面质感：分组列表的层次与呼吸 =================
-   保持 iOS 分组列表结构不变，只补上"白卡浮在浅灰上"的层次、
-   行的 hover 反馈和更松的行距，避免整页一片同色。 */
+/* ================= 鐣岄潰璐ㄦ劅锛氬垎缁勫垪琛ㄧ殑灞傛涓庡懠鍚?=================
+   淇濇寔 iOS 鍒嗙粍鍒楄〃缁撴瀯涓嶅彉锛屽彧琛ヤ笂"鐧藉崱娴湪娴呯伆涓?鐨勫眰娆°€?   琛岀殑 hover 鍙嶉鍜屾洿鏉剧殑琛岃窛锛岄伩鍏嶆暣椤典竴鐗囧悓鑹层€?*/
 
 .result-list {
     border: 1px solid rgba(15, 23, 42, 0.05) !important;
@@ -606,7 +603,7 @@ html[data-theme="dark"] .song-card {
     border-bottom-color: rgba(255, 255, 255, 0.06) !important;
 }
 
-/* hover：主题色淡底 + 左侧指示条渐亮，给出明确的行级反馈 */
+/* hover锛氫富棰樿壊娣″簳 + 宸︿晶鎸囩ず鏉℃笎浜紝缁欏嚭鏄庣‘鐨勮绾у弽棣?*/
 .song-card:hover {
     background: rgba(var(--primary-rgb), 0.055) !important;
     border-left-color: rgba(var(--primary-rgb), 0.55) !important;
@@ -621,13 +618,13 @@ html[data-theme="dark"] .song-card:hover {
     background: rgba(var(--primary-rgb), 0.09) !important;
 }
 
-/* 封面圆角与整页 16px 的圆角语言对齐 */
+/* 灏侀潰鍦嗚涓庢暣椤?16px 鐨勫渾瑙掕瑷€瀵归綈 */
 .cover-wrapper { border-radius: 10px !important; }
-/* 收起播放器时不显示悬浮歌词 */
+/* 鏀惰捣鎾斁鍣ㄦ椂涓嶆樉绀烘偓娴瓕璇?*/
 body:not(.player-expanded) .karaoke-lyrics {
     display: none !important;
 }
-/* 歌词贴合播放器：宽度、左边距、底部间距都跟随播放器实际尺寸 */
+/* 姝岃瘝璐村悎鎾斁鍣細瀹藉害銆佸乏杈硅窛銆佸簳閮ㄩ棿璺濋兘璺熼殢鎾斁鍣ㄥ疄闄呭昂瀵?*/
 body.player-expanded .karaoke-lyrics,
 body.player-expanded .karaoke-lyrics[data-fallback="true"] {
     left: var(--lyric-anchor-left, 12px) !important;
@@ -638,7 +635,7 @@ body.player-expanded .karaoke-lyrics[data-fallback="true"] {
     transform: none !important;
     text-align: left !important;
 }
-/* 悬浮歌词定位最终规则：与播放器同宽，位置 = 距播放器高度（放在 ios.css 末尾以覆盖早前规则） */
+/* 鎮诞姝岃瘝瀹氫綅鏈€缁堣鍒欙細涓庢挱鏀惧櫒鍚屽锛屼綅缃?= 璺濇挱鏀惧櫒楂樺害锛堟斁鍦?ios.css 鏈熬浠ヨ鐩栨棭鍓嶈鍒欙級 */
 body.player-expanded .karaoke-lyrics {
     left: var(--lyric-anchor-left, 0px) !important;
     right: auto !important;
@@ -648,9 +645,8 @@ body.player-expanded .karaoke-lyrics {
     transform: none !important;
 }
 
-/* ===== 自定义背景（TvT Music）=====
-   三层结构：底色 → 背景图 → 蒙版。全部固定在最底层且不接收鼠标事件，
-   所以永远不会压住按钮、弹窗或文字。 */
+/* ===== 鑷畾涔夎儗鏅紙TvT Music锛?====
+   涓夊眰缁撴瀯锛氬簳鑹?鈫?鑳屾櫙鍥?鈫?钂欑増銆傚叏閮ㄥ浐瀹氬湪鏈€搴曞眰涓斾笉鎺ユ敹榧犳爣浜嬩欢锛?   鎵€浠ユ案杩滀笉浼氬帇浣忔寜閽€佸脊绐楁垨鏂囧瓧銆?*/
 html[data-theme].has-app-bg body.has-app-bg,
 html.has-app-bg body {
     background: transparent !important;
@@ -691,7 +687,7 @@ html.has-app-bg {
     transition: opacity 0.2s ease;
 }
 
-/* 设置面板：背景选择区 */
+/* 璁剧疆闈㈡澘锛氳儗鏅€夋嫨鍖?*/
 .app-background-row {
     display: flex;
     gap: 14px;
@@ -747,4 +743,547 @@ html.has-app-bg {
 .app-background-settings label[for="setting-app-background-opacity"] {
     display: block;
     margin-top: 4px;
+}
+
+/* ===== 鑳屾櫙鍥炬ā寮忥細娣辫壊浜氬厠鍔涳紝鐩存帴铻嶈繘鑳屾櫙 =====
+   寮€鍚嚜瀹氫箟鑳屾櫙鍚庯紝鍗＄墖鏀逛负鍗婇€忔槑娣辫壊纾ㄧ爞鐜荤拑锛?   鑳屾櫙鐓х墖浠庡ご閫忓嚭鏉ワ紱鏂囧瓧缁熶竴杞祬鑹诧紝娣辨祬澹佺焊閮芥竻鏅般€?*/
+html.has-app-bg {
+    --card-bg: rgba(16, 18, 24, 0.36);
+    --ios-fill: rgba(255, 255, 255, 0.08);
+    --ios-sep: rgba(255, 255, 255, 0.13);
+    --text-main: #F6F7FA;
+    --text-sub: rgba(231, 236, 245, 0.68);
+    --ios-blue: #4FA6FF;
+    --app-glass-border: rgba(255, 255, 255, 0.14);
+}
+
+html.has-app-bg[data-theme="light"],
+html.has-app-bg[data-theme="dark"] {
+    --card-bg: rgba(16, 18, 24, 0.36);
+}
+
+/* 澶ч潰鏉匡細涓€灞傛煍鍜屾ā绯?+ 鏋佹贰鎻忚竟锛岃竟鐣屾劅娑堝け锛屽彧鍓╃幓鐠冭川鎰?*/
+body.has-app-bg .search-box,
+body.has-app-bg .right-toolbar,
+body.has-app-bg .modal,
+body.has-app-bg .result-list,
+body.has-app-bg .playlist-card,
+body.has-app-bg .toplist-card {
+    -webkit-backdrop-filter: blur(26px) saturate(1.5) !important;
+    backdrop-filter: blur(26px) saturate(1.5) !important;
+    border: 1px solid var(--app-glass-border) !important;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* 鎼滅储妗嗐€佽兌鍥娿€侀煶婧愬崱鐗囷細鏇磋杽鐨勪竴灞傦紝閫忓嚭澹佺焊绾圭悊 */
+body.has-app-bg .input-group,
+body.has-app-bg .search-type-switch,
+body.has-app-bg .quick-actions .btn-pill,
+body.has-app-bg .source-card,
+body.has-app-bg .song-card,
+body.has-app-bg .settings-tab,
+body.has-app-bg .cookie-item {
+    -webkit-backdrop-filter: blur(14px) saturate(1.4) !important;
+    backdrop-filter: blur(14px) saturate(1.4) !important;
+}
+
+body.has-app-bg .source-card {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+body.has-app-bg .source-card:hover {
+    background: rgba(255, 255, 255, 0.11) !important;
+    border-color: rgba(var(--primary-rgb), 0.55) !important;
+}
+
+body.has-app-bg .source-checkbox:checked + .source-card {
+    background: rgba(var(--primary-rgb), 0.20) !important;
+    border-color: rgba(var(--primary-rgb), 0.8) !important;
+    box-shadow: 0 4px 18px rgba(var(--primary-rgb), 0.22) !important;
+}
+
+body.has-app-bg .search-type-switch .type-option:has(input:checked) {
+    background: rgba(255, 255, 255, 0.16) !important;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18) !important;
+}
+
+body.has-app-bg .search-type-switch .type-option:has(input:checked) span,
+body.has-app-bg .search-type-switch .type-option input:checked + span {
+    color: var(--text-main) !important;
+}
+
+body.has-app-bg .quick-actions .btn-pill:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+}
+
+body.has-app-bg .song-card {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+}
+
+body.has-app-bg .song-card:hover {
+    background: rgba(255, 255, 255, 0.09) !important;
+}
+
+/* 鍙鎬у厹搴曪細鐜荤拑闈笂缁欐枃瀛椾竴灞傛瀬杞荤殑闃村奖锛屼换浣曞绾搁兘涓嶄細绯?*/
+body.has-app-bg .search-box,
+body.has-app-bg .source-card,
+body.has-app-bg .song-card,
+body.has-app-bg .right-toolbar,
+body.has-app-bg .modal {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+body.has-app-bg .source-card,
+body.has-app-bg .search-box {
+    --card-bg: rgba(16, 18, 24, 0.44);
+}
+
+body.has-app-bg .source-card {
+    background: rgba(12, 14, 20, 0.34) !important;
+}
+
+body.has-app-bg .input-group {
+    background: rgba(255, 255, 255, 0.13) !important;
+}
+
+/* ===== 瀹屽叏宓屽叆鑳屾櫙锛氶潰鏉夸笉鍐嶆湁搴曡壊锛屽彧鐣欏繀瑕佺殑鎿嶄綔灞?===== */
+html.has-app-bg {
+    --card-bg: transparent;
+    --ios-fill: rgba(255, 255, 255, 0.10);
+    --ios-sep: rgba(255, 255, 255, 0.12);
+    --text-main: #FFFFFF;
+    --text-sub: rgba(238, 242, 250, 0.78);
+    --ios-blue: #58B0FF;
+}
+
+body.has-app-bg .search-box,
+body.has-app-bg .result-list,
+body.has-app-bg .source-card,
+body.has-app-bg .song-card,
+body.has-app-bg .playlist-card,
+body.has-app-bg .toplist-card,
+body.has-app-bg .right-toolbar,
+body.has-app-bg .list-header {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+body.has-app-bg .source-card {
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+body.has-app-bg .source-card:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+}
+
+body.has-app-bg .source-checkbox:checked + .source-card {
+    background: rgba(var(--primary-rgb), 0.16) !important;
+    border-color: rgba(var(--primary-rgb), 0.75) !important;
+    box-shadow: none !important;
+}
+
+body.has-app-bg .song-card {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+body.has-app-bg .song-card:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+
+body.has-app-bg .song-card.playing-active {
+    background: rgba(var(--primary-rgb), 0.16) !important;
+}
+
+/* 鎼滅储杈撳叆鍜屽垏鎹㈣繕淇濈暀涓€灞傚緢娣＄殑搴曪紝鍚﹀垯涓嶇煡閬撹兘鐐瑰摢 */
+body.has-app-bg .input-group {
+    background: rgba(255, 255, 255, 0.12) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+body.has-app-bg .search-type-switch {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.has-app-bg .search-type-switch .type-option:has(input:checked) {
+    background: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: none !important;
+}
+
+body.has-app-bg .quick-actions .btn-pill {
+    background: rgba(255, 255, 255, 0.10) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+body.has-app-bg .modal {
+    background: rgba(12, 14, 20, 0.55) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+    backdrop-filter: blur(24px) saturate(1.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* 鏂囧瓧鍙鎬э細鐧藉瓧 + 杞绘弿杈归槾褰憋紝浜殫澹佺焊閮戒笉绯?*/
+body.has-app-bg .search-box,
+body.has-app-bg .search-box *,
+body.has-app-bg .source-card,
+body.has-app-bg .source-card *,
+body.has-app-bg .song-card,
+body.has-app-bg .song-card *,
+body.has-app-bg .list-header,
+body.has-app-bg .list-header * {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 12px rgba(0, 0, 0, 0.35);
+}
+
+/* 姝屽崟 / 鎺掕姒?/ 涓撹緫鍗★細鍚屾牱铻嶈繘鑳屾櫙锛屽彧鐣欏皝闈㈠拰瀛?*/
+body.has-app-bg .playlist-card,
+body.has-app-bg .toplist-card,
+body.has-app-bg .playlist-grid-container {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+body.has-app-bg .playlist-card:hover,
+body.has-app-bg .toplist-card:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+
+body.has-app-bg .playlist-card .playlist-cover,
+body.has-app-bg .toplist-card .toplist-cover {
+    border-radius: 14px !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+}
+
+body.has-app-bg .playlist-title,
+body.has-app-bg .toplist-title,
+body.has-app-bg .playlist-author,
+body.has-app-bg .playlist-count,
+body.has-app-bg .toplist-sub,
+body.has-app-bg .playlist-meta,
+body.has-app-bg .toplist-meta {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(0, 0, 0, 0.35);
+}
+
+body.has-app-bg .playlist-title,
+body.has-app-bg .toplist-title {
+    color: #FFFFFF !important;
+}
+
+/* 鍙鎬у己鍖栵細閫忔槑闈㈡澘鑳屽悗鍋氬眬閮ㄥ帇鏆楋紙涓嶆槸鍔犲簳鑹诧級锛屼换浣曞绾搁兘涓嶄細浜埌鐪嬩笉娓呭瓧 */
+body.has-app-bg .search-box,
+body.has-app-bg .result-list {
+    -webkit-backdrop-filter: brightness(0.72) blur(3px) !important;
+    backdrop-filter: brightness(0.72) blur(3px) !important;
+}
+
+body.has-app-bg .source-card,
+body.has-app-bg .playlist-card,
+body.has-app-bg .toplist-card {
+    -webkit-backdrop-filter: brightness(0.8) !important;
+    backdrop-filter: brightness(0.8) !important;
+}
+
+/* 绾櫧澹佺焊涓嬩篃涓嶅彂鐏帮細姝ｆ枃鐢ㄧ函鐧?+ 鍙屽眰闃村奖锛屽簳鑹茶秺浜弿杈硅秺閲?*/
+body.has-app-bg .search-box,
+body.has-app-bg .search-box *,
+body.has-app-bg .source-card,
+body.has-app-bg .source-card *,
+body.has-app-bg .song-card,
+body.has-app-bg .song-card *,
+body.has-app-bg .playlist-card *,
+body.has-app-bg .toplist-card *,
+body.has-app-bg .list-header * {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 14px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.has-app-bg .source-desc,
+body.has-app-bg .playlist-author,
+body.has-app-bg .playlist-count,
+body.has-app-bg .toplist-sub,
+body.has-app-bg .result-count {
+    color: rgba(240, 244, 252, 0.86) !important;
+}
+
+/* 鎻愮ず鏉★紙toast锛夊湪閫忔槑妯″紡涓嬫敼鎴愭繁鑹茬幓鐠冿紝閬垮厤鐧藉簳鐧藉瓧鐪嬩笉瑙?*/
+html.has-app-bg .app-toast,
+html.has-app-bg .app-toast-success,
+html.has-app-bg .app-toast-warning,
+html.has-app-bg .app-toast-error,
+html.has-app-bg .app-toast-info {
+    background: rgba(18, 20, 26, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    backdrop-filter: blur(18px) !important;
+}
+
+html.has-app-bg .app-toast-title,
+html.has-app-bg .app-toast-message,
+html.has-app-bg .app-toast-close,
+html.has-app-bg .app-toast * {
+    color: #FFFFFF !important;
+    text-shadow: none !important;
+}
+
+html.has-app-bg .app-toast-message {
+    color: rgba(238, 242, 250, 0.86) !important;
+}
+
+/* 娣辫壊涓婚鐨勫叾瀹冪櫧鑹叉诞灞傚悓鏍峰厹搴?*/
+html.has-app-bg .app-update-toast {
+    background: rgba(18, 20, 26, 0.92) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+/* 蹇嵎鍏ュ彛涓嬮潰鏉匡紙鎺ㄨ崘/鍒嗙被/鎺掕姒?姝屽崟/鏈湴锛夊悓鏍峰祵鍏ヨ儗鏅?*/
+html.has-app-bg body,
+html.has-app-bg body.has-app-bg {
+    background: transparent !important;
+    background-image: none !important;
+}
+
+body.has-app-bg .category-panel,
+body.has-app-bg .playlist-tabs-panel,
+body.has-app-bg .toplist-tabs-panel,
+body.has-app-bg .category-source-tabs,
+body.has-app-bg .category-tabs,
+body.has-app-bg .playlist-tabs,
+body.has-app-bg .toplist-tabs,
+body.has-app-bg .playlist-detail,
+body.has-app-bg .playlist-songs,
+body.has-app-bg .category-content,
+body.has-app-bg .tab-content {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+
+body.has-app-bg .category-source-tabs,
+body.has-app-bg .category-tabs,
+body.has-app-bg .playlist-tabs,
+body.has-app-bg .toplist-tabs {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+}
+
+body.has-app-bg .playlist-cover {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 蹇嵎鍏ュ彛鎸夐挳鏈韩涔熶笉鐣欏簳 */
+body.has-app-bg .quick-actions .btn-pill {
+    background: transparent !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    color: #FFFFFF !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+}
+
+body.has-app-bg .quick-actions .btn-pill:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+}
+
+body.has-app-bg .quick-actions .btn-pill i {
+    color: var(--ios-blue) !important;
+}
+
+/* 鎾斁鏉★細娣辫壊鐜荤拑锛岄伩鍏嶇櫧搴曠櫧瀛?*/
+body.has-app-bg .aplayer-body,
+body.has-app-bg .aplayer.aplayer-fixed,
+body.has-app-bg .aplayer-list {
+    background: rgba(18, 20, 26, 0.82) !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    backdrop-filter: blur(20px) !important;
+}
+
+body.has-app-bg .aplayer-title,
+body.has-app-bg .aplayer-author,
+body.has-app-bg .aplayer-time,
+body.has-app-bg .aplayer-list-title,
+body.has-app-bg .aplayer-list-author {
+    color: #F2F5FA !important;
+}
+
+body.has-app-bg .ctrl-btn.primary {
+    background: rgba(var(--primary-rgb), 0.22) !important;
+    color: #FFFFFF !important;
+}
+
+/* 姝屽崟閲岀殑鎿嶄綔鎸夐挳锛堜笅杞芥暣涓瓕鍗?/ 瀵煎叆鏈湴 / 鍏ㄩ€夋竻绌虹瓑锛夛細鏀规垚娴呯幓鐠?+ 鐧藉瓧锛屾竻鏅板彲璇?*/
+body.has-app-bg .ctrl-btn,
+body.has-app-bg .ctrl-btn.primary {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    color: #FFFFFF !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+body.has-app-bg .ctrl-btn:hover,
+body.has-app-bg .ctrl-btn.primary:hover {
+    background: rgba(255, 255, 255, 0.26) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .ctrl-btn i,
+body.has-app-bg .ctrl-btn.primary i {
+    color: #FFFFFF !important;
+}
+
+/* 绾枃瀛楅摼鎺ュ紡鎸夐挳锛堝叏閫?/ 娓呯┖ / 灞曞紑锛変笉鍔犲簳锛屽彧淇濊瘉棰滆壊 */
+body.has-app-bg .ctrl-btn:not(.primary):not([class*="btn-"]) {
+    background: transparent !important;
+    border: none !important;
+    color: #FFFFFF !important;
+}
+
+/* 白底胶囊按钮（下载整个歌单等）统一成浅玻璃白字 */
+body.has-app-bg .btn-pill,
+body.has-app-bg .container-download-button {
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.3) !important;
+    color: #FFFFFF !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+body.has-app-bg .btn-pill i,
+body.has-app-bg .container-download-button i {
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .btn-pill:hover,
+body.has-app-bg .container-download-button:hover {
+    background: rgba(255, 255, 255, 0.26) !important;
+    color: #FFFFFF !important;
+}
+
+/* 快捷入口仍保持完全透明 */
+body.has-app-bg .quick-actions .btn-pill,
+body.has-app-bg .quick-actions .btn-pill:hover {
+    border: none !important;
+}
+
+/* 音源卡片（含推荐页的音源筛选）统一去掉白底与渐变 */
+body.has-app-bg .source-card {
+    background: rgba(255, 255, 255, 0.10) !important;
+    background-image: none !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .source-checkbox:checked + .source-card {
+    background: rgba(var(--primary-rgb), 0.38) !important;
+    background-image: none !important;
+    border-color: rgba(var(--primary-rgb), 0.95) !important;
+}
+
+body.has-app-bg .source-card .source-name,
+body.has-app-bg .source-checkbox:checked + .source-card .source-name,
+body.has-app-bg .source-card .source-desc {
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .source-card .source-desc {
+    color: rgba(255, 255, 255, 0.8) !important;
+}
+
+/* ===== 播放器与播放队列：深色玻璃，白字，避免白底白字看不清 ===== */
+body.has-app-bg .aplayer.aplayer-fixed,
+body.has-app-bg .aplayer .aplayer-body,
+body.has-app-bg .aplayer .aplayer-info,
+body.has-app-bg .aplayer .aplayer-list,
+body.has-app-bg .aplayer .aplayer-lrc,
+body.has-app-bg .aplayer .aplayer-miniswitcher {
+    background: rgba(16, 18, 24, 0.78) !important;
+    background-image: none !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(1.4) !important;
+    backdrop-filter: blur(22px) saturate(1.4) !important;
+}
+
+body.has-app-bg .aplayer .aplayer-list ol,
+body.has-app-bg .aplayer .aplayer-list ol li,
+body.has-app-bg .aplayer .playback-queue-toolbar {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #F2F5FA !important;
+}
+
+body.has-app-bg .aplayer .aplayer-list ol li:hover,
+body.has-app-bg .aplayer .aplayer-list li.aplayer-list-light {
+    background: rgba(255, 255, 255, 0.1) !important;
+}
+
+body.has-app-bg .aplayer .aplayer-title,
+body.has-app-bg .aplayer .aplayer-author,
+body.has-app-bg .aplayer .aplayer-time,
+body.has-app-bg .aplayer .aplayer-time-inner,
+body.has-app-bg .aplayer .aplayer-list-title,
+body.has-app-bg .aplayer .aplayer-list-author,
+body.has-app-bg .aplayer .aplayer-list-index,
+body.has-app-bg .aplayer .playback-queue-toolbar,
+body.has-app-bg .aplayer .playback-queue-toolbar * {
+    color: #F4F7FC !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+}
+
+body.has-app-bg .aplayer .aplayer-lrc p {
+    color: rgba(240, 244, 252, 0.72) !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+}
+
+body.has-app-bg .aplayer .aplayer-lrc p.aplayer-lrc-current {
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .aplayer .aplayer-icon,
+body.has-app-bg .aplayer .aplayer-icon svg,
+body.has-app-bg .aplayer .aplayer-button,
+body.has-app-bg .aplayer .playback-remove-track,
+body.has-app-bg .aplayer .playback-queue-clear {
+    color: #F4F7FC !important;
+    fill: #F4F7FC !important;
+}
+
+body.has-app-bg .aplayer .playback-remove-track:hover,
+body.has-app-bg .aplayer .playback-queue-clear:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+    color: #FFFFFF !important;
+}
+
+body.has-app-bg .aplayer .aplayer-bar-wrap,
+body.has-app-bg .aplayer .aplayer-bar {
+    background: rgba(255, 255, 255, 0.18) !important;
+}
+
+body.has-app-bg .aplayer .player-speed-menu,
+body.has-app-bg .aplayer .player-track-actions {
+    background: rgba(20, 22, 28, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #F4F7FC !important;
+}
+
+body.has-app-bg .aplayer .player-speed-menu button,
+body.has-app-bg .aplayer .player-speed-menu * {
+    color: #F4F7FC !important;
+}
+
+/* 背景层本身不要底色，避免图片边缘露出灰白 */
+html.has-app-bg #app-bg-layer {
+    background: transparent !important;
 }

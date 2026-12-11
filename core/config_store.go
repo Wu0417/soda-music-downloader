@@ -130,8 +130,9 @@ type WebSettings struct {
 	LyricOpacity             int               `json:"lyricOpacity"`
 	// 自定义背景：BackgroundImage 只存落盘后的文件名（backgrounds/ 目录），
 	// BackgroundOpacity 是背景图不透明度百分比。
-	BackgroundImage   string `json:"backgroundImage"`
-	BackgroundOpacity int    `json:"backgroundOpacity"`
+	BackgroundImage         string `json:"backgroundImage"`
+	BackgroundOpacity       int    `json:"backgroundOpacity"`
+	BackgroundFollowDesktop bool   `json:"backgroundFollowDesktop"`
 }
 
 type WebAuthSettings struct {
@@ -423,6 +424,18 @@ func normalizeWebSettings(settings WebSettings) WebSettings {
 	}
 	if settings.BackgroundOpacity > 100 {
 		settings.BackgroundOpacity = 100
+	}
+	// 有背景图时，背景透明度同时决定窗口 alpha（越低越透出桌面），
+	// 启动时按同一公式还原，保证重启后透视程度不变。
+	if settings.BackgroundImage != "" {
+		alpha := 45 + settings.BackgroundOpacity*55/100
+		if alpha < 45 {
+			alpha = 45
+		}
+		if alpha > 100 {
+			alpha = 100
+		}
+		settings.WindowOpacity = alpha
 	}
 	settings.DownloadDir = normalizeWebDownloadDir(settings.DownloadDir)
 	return settings

@@ -38,7 +38,7 @@ func installWindowAppearance(w webview2.WebView, settings core.WebSettings) func
 	desktopWindow.hwnd = uintptr(w.Window())
 	desktopWindow.mu.Unlock()
 
-	desktopWindow.applyOpacity(settings.WindowOpacity)
+	desktopWindow.applyOpacity(effectiveWindowAlpha(settings))
 	web.SetDesktopWindowStyle(func(percent int) {
 		desktopWindow.applyOpacity(percent)
 	})
@@ -50,7 +50,23 @@ func installWindowAppearance(w webview2.WebView, settings core.WebSettings) func
 
 // applySettings 在保存设置后调用，透明度即时生效。
 func (a *windowAppearance) applySettings(settings core.WebSettings) {
-	a.applyOpacity(settings.WindowOpacity)
+	a.applyOpacity(effectiveWindowAlpha(settings))
+}
+
+// effectiveWindowAlpha 决定窗口整体 alpha：
+// 有自定义背景时由「背景透明度」推导（越低越透出桌面），否则用窗口透明度设置。
+func effectiveWindowAlpha(settings core.WebSettings) int {
+	if settings.BackgroundImage != "" {
+		alpha := 45 + settings.BackgroundOpacity*55/100
+		if alpha < 45 {
+			return 45
+		}
+		if alpha > 100 {
+			return 100
+		}
+		return alpha
+	}
+	return settings.WindowOpacity
 }
 
 func (a *windowAppearance) applyOpacity(percent int) {

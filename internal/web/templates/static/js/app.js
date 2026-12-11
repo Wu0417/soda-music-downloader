@@ -260,6 +260,7 @@ function normalizeWebSettings(raw) {
     lyricBarAlign: "center",
     backgroundImage: "",
     backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
+    backgroundFollowDesktop: false,
   };
 
   if (!raw || typeof raw !== "object") {
@@ -455,6 +456,7 @@ function normalizeWebSettings(raw) {
   next.lyricBarAlign = normalizeLyricBarAlign(raw.lyricBarAlign);
   next.backgroundImage = normalizeBackgroundImage(raw.backgroundImage);
   next.backgroundOpacity = normalizeBackgroundOpacity(raw.backgroundOpacity);
+  next.backgroundFollowDesktop = raw.backgroundFollowDesktop === true;
   return next;
 }
 
@@ -1325,7 +1327,7 @@ function applyThemeAppearance(appearance = webSettings) {
   // 蒙版颜色跟随主题：深色压黑、浅色提白，保证任何图片下文字都有对比度。
   root.style.setProperty(
     "--app-bg-scrim-color",
-    isDarkTheme ? "#000000" : "#ffffff",
+    "#000000",
   );
   applyAppBackground(appearance);
 }
@@ -1341,6 +1343,13 @@ function ensureAppBackgroundLayers() {
   });
 }
 
+// 背景透明度 -> 窗口 alpha：100% 完全不透桌面，10% 基本透到桌面。
+// 下限 45%，避免整窗淡到看不清文字。
+function backgroundWindowOpacity(value) {
+  const opacity = normalizeBackgroundOpacity(value);
+  return Math.max(45, Math.min(100, Math.round(45 + opacity * 0.55)));
+}
+
 function applyAppBackground(appearance = webSettings) {
   // 外观预览只带主题字段，这里合并当前设置，避免预览时把背景顶掉。
   appearance = { ...webSettings, ...(appearance || {}) };
@@ -1351,20 +1360,25 @@ function applyAppBackground(appearance = webSettings) {
   ensureAppBackgroundLayers();
   root.classList.toggle("has-app-bg", enabled);
   document.body?.classList.toggle("has-app-bg", enabled);
-  root.style.setProperty(
-    "--app-bg-opacity",
-    enabled ? String(opacity / 100) : "0",
-  );
-  // 背景越清晰，蒙版越轻，但最少保留 30%，避免出现看不清字的情况。
+  // 背景图铺满不虚化，真正的「透出桌面」由窗口 alpha 完成（背景透明度越低，窗口越透）。
+  root.style.setProperty("--app-bg-opacity", enabled ? "1" : "0");
+  // 只压很轻的一层柔化蒙版，保证任意壁纸下文字都清楚，又不至于把桌面挡死。
   root.style.setProperty(
     "--app-bg-scrim-opacity",
-    String(Math.min(0.62, 0.3 + (100 - opacity) * 0.0035)),
+    String(Math.min(0.52, 0.4 + (100 - opacity) * 0.0012)),
   );
   const image = document.getElementById("app-bg-image");
   if (image) {
     image.style.backgroundImage = enabled
       ? `url("${appBackgroundUrl(name)}")`
       : "none";
+  }
+  if (enabled) {
+    const mapped = backgroundWindowOpacity(opacity);
+    if (Number(webSettings.windowOpacity) !== mapped) {
+      webSettings.windowOpacity = mapped;
+      applyUiWindowSettings(webSettings);
+    }
   }
   syncAppBackgroundControls(appearance);
 }
@@ -1419,6 +1433,7 @@ async function uploadAppBackgroundFile(file) {
       payload?.settings || {
         ...webSettings,
         backgroundImage: payload?.name || "",
+        backgroundFollowDesktop: false,
       },
     );
     persistWebSettingsCache();
@@ -1464,8 +1479,11 @@ function bindAppBackgroundEvents() {
       webSettings = normalizeWebSettings({
         ...webSettings,
         backgroundOpacity: slider.value,
+        // 背景透明度同时决定窗口 alpha：数值越低，桌面透出越多。
+        windowOpacity: backgroundWindowOpacity(slider.value),
       });
       applyAppBackground(webSettings);
+      applyUiWindowSettings(webSettings);
       persistWebSettingsCache();
     });
     slider.addEventListener("change", () => scheduleSettingsAutoSave(true));
@@ -8637,6 +8655,7 @@ async function saveCookies(options = {}) {
         document.getElementById("setting-theme-mode")?.value,
       ),
       backgroundImage: normalizeBackgroundImage(webSettings.backgroundImage),
+      backgroundFollowDesktop: webSettings.backgroundFollowDesktop === true,
       backgroundOpacity: normalizeBackgroundOpacity(
         document.getElementById("setting-app-background-opacity")?.value ??
           webSettings.backgroundOpacity,
