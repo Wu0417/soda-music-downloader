@@ -92,6 +92,28 @@ const DEFAULT_THEME_MODE = "light";
 const DEFAULT_THEME_PACK = "default";
 const THEME_PACKS = ["default", "nord", "catppuccin-mocha"];
 const DEFAULT_ACCENT_COLOR = "#007AFF";
+
+// 自定义背景：图片由本机服务落盘（backgrounds/ 目录），设置里只存文件名。
+const DEFAULT_BACKGROUND_OPACITY = 55;
+const BACKGROUND_IMAGE_PATTERN =
+  /^background-[0-9a-f]{8,16}\.(jpg|jpeg|png|webp|bmp|gif)$/i;
+
+function normalizeBackgroundImage(value) {
+  const name = String(value || "")
+    .trim()
+    .toLowerCase();
+  return BACKGROUND_IMAGE_PATTERN.test(name) ? name : "";
+}
+
+function normalizeBackgroundOpacity(value) {
+  const numeric = Number.parseInt(value, 10);
+  if (!Number.isFinite(numeric)) return DEFAULT_BACKGROUND_OPACITY;
+  return Math.min(100, Math.max(10, numeric));
+}
+
+function appBackgroundUrl(name) {
+  return `${API_ROOT}/background?name=${encodeURIComponent(name)}`;
+}
 const DEFAULT_LYRIC_HIGHLIGHT_COLOR = "#007AFF";
 const SYSTEM_THEME_QUERY = window.matchMedia
   ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -236,6 +258,8 @@ function normalizeWebSettings(raw) {
     normalizePlaybackVolume: false,
     lyricBarOffset: 12,
     lyricBarAlign: "center",
+    backgroundImage: "",
+    backgroundOpacity: DEFAULT_BACKGROUND_OPACITY,
   };
 
   if (!raw || typeof raw !== "object") {
@@ -429,6 +453,8 @@ function normalizeWebSettings(raw) {
   next.windowOpacity = normalizeWindowOpacity(raw.windowOpacity);
   next.lyricBarOffset = normalizeLyricBarOffset(raw.lyricBarOffset);
   next.lyricBarAlign = normalizeLyricBarAlign(raw.lyricBarAlign);
+  next.backgroundImage = normalizeBackgroundImage(raw.backgroundImage);
+  next.backgroundOpacity = normalizeBackgroundOpacity(raw.backgroundOpacity);
   return next;
 }
 
@@ -1296,6 +1322,172 @@ function applyThemeAppearance(appearance = webSettings) {
       element.style.backgroundColor = accent;
     }
   });
+  // 蒙版颜色跟随主题：深色压黑、浅色提白，保证任何图片下文字都有对比度。
+  root.style.setProperty(
+    "--app-bg-scrim-color",
+    isDarkTheme ? "#000000" : "#ffffff",
+  );
+  applyAppBackground(appearance);
+}
+
+// 背景层固定在最底层（z-index 为负 + pointer-events:none），不会遮挡任何按钮与文字。
+function ensureAppBackgroundLayers() {
+  if (!document.body || document.getElementById("app-bg-layer")) return;
+  ["app-bg-layer", "app-bg-image", "app-bg-scrim"].forEach((id) => {
+    const layer = document.createElement("div");
+    layer.id = id;
+    layer.setAttribute("aria-hidden", "true");
+    document.body.prepend(layer);
+  });
+}
+
+function applyAppBackground(appearance = webSettings) {
+  // 外观预览只带主题字段，这里合并当前设置，避免预览时把背景顶掉。
+  appearance = { ...webSettings, ...(appearance || {}) };
+  const root = document.documentElement;
+  const name = normalizeBackgroundImage(appearance.backgroundImage);
+  const opacity = normalizeBackgroundOpacity(appearance.backgroundOpacity);
+  const enabled = !!name;
+  ensureAppBackgroundLayers();
+  root.classList.toggle("has-app-bg", enabled);
+  document.body?.classList.toggle("has-app-bg", enabled);
+  root.style.setProperty(
+    "--app-bg-opacity",
+    enabled ? String(opacity / 100) : "0",
+  );
+  // 背景越清晰，蒙版越轻，但最少保留 30%，避免出现看不清字的情况。
+  root.style.setProperty(
+    "--app-bg-scrim-opacity",
+    String(Math.min(0.62, 0.3 + (100 - opacity) * 0.0035)),
+  );
+  const image = document.getElementById("app-bg-image");
+  if (image) {
+    image.style.backgroundImage = enabled
+      ? `url("${appBackgroundUrl(name)}")`
+      : "none";
+  }
+  syncAppBackgroundControls(appearance);
+}
+
+function syncAppBackgroundControls(appearance = webSettings) {
+  appearance = { ...webSettings, ...(appearance || {}) };
+  const name = normalizeBackgroundImage(appearance.backgroundImage);
+  const opacity = normalizeBackgroundOpacity(appearance.backgroundOpacity);
+  const slider = document.getElementById("setting-app-background-opacity");
+  if (slider && slider.value !== String(opacity)) slider.value = String(opacity);
+  const output = document.getElementById("setting-app-background-opacity-value");
+  if (output) output.textContent = `${opacity}%`;
+  const preview = document.getElementById("setting-app-background-preview");
+  if (preview) {
+    preview.dataset.empty = name ? "0" : "1";
+    preview.style.backgroundImage = name
+      ? `url("${appBackgroundUrl(name)}")`
+      : "";
+  }
+  const removeBtn = document.getElementById("setting-app-background-remove");
+  if (removeBtn) removeBtn.disabled = !name;
+}
+
+function setAppBackgroundStatus(text, state) {
+  const el = document.getElementById("setting-app-background-status");
+  if (!el) return;
+  el.textContent = text;
+  el.dataset.state = state || "";
+}
+
+async function uploadAppBackgroundFile(file) {
+  if (!file) return;
+  if (file.size > 16 * 1024 * 1024) {
+    setAppBackgroundStatus("图片超过 16MB，换一张小一点的", "error");
+    return;
+  }
+  setAppBackgroundStatus("正在上传并应用…", "saving");
+  try {
+    const body = new FormData();
+    body.append("file", file, file.name || "background.jpg");
+    const response = await fetch(API_ROOT + "/background", {
+      method: "POST",
+      body,
+    });
+    const payload = await response.json().catch(() => null);
+    if (handleConfigAuthResponse(response, payload)) {
+      setAppBackgroundStatus("需登录后才能设置背景", "error");
+      return;
+    }
+    if (!response.ok) throw new Error(payload?.error || "上传失败");
+    webSettings = normalizeWebSettings(
+      payload?.settings || {
+        ...webSettings,
+        backgroundImage: payload?.name || "",
+      },
+    );
+    persistWebSettingsCache();
+    applyThemeAppearance(webSettings);
+    setAppBackgroundStatus("背景已应用", "saved");
+  } catch (error) {
+    setAppBackgroundStatus(error.message || "上传失败", "error");
+  }
+}
+
+async function clearAppBackground() {
+  setAppBackgroundStatus("正在移除…", "saving");
+  try {
+    const response = await fetch(API_ROOT + "/background/clear", {
+      method: "POST",
+      headers: { Accept: "application/json" },
+    });
+    const payload = await response.json().catch(() => null);
+    if (handleConfigAuthResponse(response, payload)) {
+      setAppBackgroundStatus("需登录后才能移除背景", "error");
+      return;
+    }
+    if (!response.ok) throw new Error(payload?.error || "移除失败");
+    webSettings = normalizeWebSettings(payload?.settings || {
+      ...webSettings,
+      backgroundImage: "",
+    });
+    persistWebSettingsCache();
+    applyThemeAppearance(webSettings);
+    setAppBackgroundStatus("已恢复默认背景", "saved");
+    const fileInput = document.getElementById("setting-app-background-file");
+    if (fileInput) fileInput.value = "";
+  } catch (error) {
+    setAppBackgroundStatus(error.message || "移除失败", "error");
+  }
+}
+
+function bindAppBackgroundEvents() {
+  const slider = document.getElementById("setting-app-background-opacity");
+  if (slider && slider.dataset.bound !== "1") {
+    slider.dataset.bound = "1";
+    slider.addEventListener("input", () => {
+      webSettings = normalizeWebSettings({
+        ...webSettings,
+        backgroundOpacity: slider.value,
+      });
+      applyAppBackground(webSettings);
+      persistWebSettingsCache();
+    });
+    slider.addEventListener("change", () => scheduleSettingsAutoSave(true));
+  }
+  const pickBtn = document.getElementById("setting-app-background-pick");
+  const fileInput = document.getElementById("setting-app-background-file");
+  if (pickBtn && fileInput && pickBtn.dataset.bound !== "1") {
+    pickBtn.dataset.bound = "1";
+    pickBtn.addEventListener("click", () => fileInput.click());
+  }
+  if (fileInput && fileInput.dataset.bound !== "1") {
+    fileInput.dataset.bound = "1";
+    fileInput.addEventListener("change", () => {
+      uploadAppBackgroundFile(fileInput.files?.[0]);
+    });
+  }
+  const removeBtn = document.getElementById("setting-app-background-remove");
+  if (removeBtn && removeBtn.dataset.bound !== "1") {
+    removeBtn.dataset.bound = "1";
+    removeBtn.addEventListener("click", () => clearAppBackground());
+  }
+  syncAppBackgroundControls(webSettings);
 }
 
 // 「外观与窗口」：界面缩放、侧栏文字、激走窗口行为与透明度。
@@ -1609,6 +1801,7 @@ function bindAppearanceSettingEvents() {
       updateAppearancePreview({ accentColor: accent });
     });
   });
+  bindAppBackgroundEvents();
   if (!document.documentElement.dataset.systemThemeBound && SYSTEM_THEME_QUERY) {
     document.documentElement.dataset.systemThemeBound = "1";
     const handleSystemThemeChange = () => {
@@ -8442,6 +8635,11 @@ async function saveCookies(options = {}) {
       ),
       themeMode: normalizeThemeMode(
         document.getElementById("setting-theme-mode")?.value,
+      ),
+      backgroundImage: normalizeBackgroundImage(webSettings.backgroundImage),
+      backgroundOpacity: normalizeBackgroundOpacity(
+        document.getElementById("setting-app-background-opacity")?.value ??
+          webSettings.backgroundOpacity,
       ),
       themePack: normalizeThemePack(
         document.getElementById("setting-theme-pack")?.value,

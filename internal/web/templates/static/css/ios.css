@@ -647,3 +647,104 @@ body.player-expanded .karaoke-lyrics {
     bottom: calc(100vh - var(--player-bar-top, 600px) + var(--lyric-bar-offset, 12px)) !important;
     transform: none !important;
 }
+
+/* ===== 自定义背景（TvT Music）=====
+   三层结构：底色 → 背景图 → 蒙版。全部固定在最底层且不接收鼠标事件，
+   所以永远不会压住按钮、弹窗或文字。 */
+html[data-theme].has-app-bg body.has-app-bg,
+html.has-app-bg body {
+    background: transparent !important;
+    background-image: none !important;
+}
+
+html.has-app-bg {
+    background: var(--bg-color);
+}
+
+#app-bg-layer,
+#app-bg-image,
+#app-bg-scrim {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+}
+
+#app-bg-layer {
+    z-index: -3;
+    background: var(--bg-color);
+}
+
+#app-bg-image {
+    z-index: -2;
+    background-position: center center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    opacity: var(--app-bg-opacity, 0);
+    transition: opacity 0.2s ease;
+}
+
+#app-bg-scrim {
+    z-index: -1;
+    background: var(--app-bg-scrim-color, #000);
+    opacity: var(--app-bg-scrim-opacity, 0);
+    transition: opacity 0.2s ease;
+}
+
+/* 设置面板：背景选择区 */
+.app-background-row {
+    display: flex;
+    gap: 14px;
+    align-items: stretch;
+    margin-bottom: 12px;
+}
+
+.app-background-preview {
+    flex: 0 0 148px;
+    height: 88px;
+    border-radius: 12px;
+    border: 1px solid var(--border-color, rgba(0, 0, 0, 0.12));
+    background-color: var(--bg-secondary, #f2f2f7);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.app-background-preview[data-empty="0"] .app-background-preview-hint {
+    display: none;
+}
+
+.app-background-preview-hint {
+    font-size: 12px;
+    color: var(--text-secondary, #8e8e93);
+}
+
+.app-background-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.app-background-actions .setting-hint {
+    margin: 2px 0 0;
+    flex: 1 1 100%;
+}
+
+#setting-app-background-status[data-state="saved"] {
+    color: #34c759;
+}
+
+#setting-app-background-status[data-state="error"] {
+    color: #ff3b30;
+}
+
+.app-background-settings label[for="setting-app-background-opacity"] {
+    display: block;
+    margin-top: 4px;
+}

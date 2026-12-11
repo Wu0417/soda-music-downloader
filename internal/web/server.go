@@ -893,6 +893,7 @@ func StartWithOptions(port string, opts StartOptions) {
 	RegisterLocalMusicRoutes(api)
 	RegisterVideogenRoutes(api, videoDir)
 	RegisterUpdateRoutes(api)
+	RegisterAppBackgroundRoutes(api, configAPI)
 	// 后台每隔 6 小时查一次仓库最新发布，结果缓存给前端秒读。
 	registerReleaseWatchRoutes(api)
 	StartReleaseWatcher()

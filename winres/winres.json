@@ -43,23 +43,23 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "1.3.3.0",
-          "product_version": "v1.3.3",
-          "timestamp": "2026-12-11T17:35:26+08:00"
+          "file_version": "1.3.4.0",
+          "product_version": "v1.3.4",
+          "timestamp": "2026-12-12T02:14:02+08:00"
         },
         "info": {
           "0409": {
             "Comments": "TvT Music - 多平台音乐搜索与下载",
             "CompanyName": "TvT Music",
             "FileDescription": "TvT Music",
-            "FileVersion": "1.3.3.0",
+            "FileVersion": "1.3.4.0",
             "InternalName": "tvt-music-cli",
             "LegalCopyright": "(c) 2026 TvT Music",
             "LegalTrademarks": "",
             "OriginalFilename": "music-dl.exe",
             "PrivateBuild": "",
             "ProductName": "TvT Music",
-            "ProductVersion": "v1.3.3",
+            "ProductVersion": "v1.3.4",
             "SpecialBuild": ""
           }
         }

@@ -276,7 +276,9 @@ func TestWebSettingsDefaultAndPersist(t *testing.T) {
 		WindowOpacity:            DefaultWindowOpacity,
 		LyricBarOffset:           DefaultLyricBarOffset,
 		LyricBarAlign:            DefaultLyricBarAlign,
-		LyricOffsetX:             DefaultLyricOffsetX, 		LyricOpacity:             DefaultLyricOpacity,
+		LyricOffsetX:             DefaultLyricOffsetX,
+		LyricOpacity:             DefaultLyricOpacity,
+		BackgroundOpacity:        DefaultAppBackgroundOpacity,
 		// 未配置远程签名器时保持为空 = 使用本机签名器；空 Token 保存时保留已保存的值。
 		SodaSignerToken: "",
 	}

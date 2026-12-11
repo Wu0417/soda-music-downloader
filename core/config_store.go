@@ -41,6 +41,7 @@ const (
 	DefaultLyricOffsetX             = 50
 	DefaultLyricOpacity             = 88
 	DefaultLyricBarAlign            = "center"
+	DefaultAppBackgroundOpacity      = 55
 	DefaultAudioQuality             = "high"
 	DefaultUpdateRepoURL            = "https://github.com/Wu0417/soda-music-downloader"
 	legacyUpstreamRepoURL           = "https://github.com/guohuiyuan/go-music-dl"
@@ -127,6 +128,10 @@ type WebSettings struct {
 	LyricBarAlign            string            `json:"lyricBarAlign"`
 	LyricOffsetX             int               `json:"lyricOffsetX"`
 	LyricOpacity             int               `json:"lyricOpacity"`
+	// 自定义背景：BackgroundImage 只存落盘后的文件名（backgrounds/ 目录），
+	// BackgroundOpacity 是背景图不透明度百分比。
+	BackgroundImage   string `json:"backgroundImage"`
+	BackgroundOpacity int    `json:"backgroundOpacity"`
 }
 
 type WebAuthSettings struct {
@@ -302,6 +307,7 @@ func defaultWebSettings() WebSettings {
 		LyricOffsetX:             DefaultLyricOffsetX,
 		LyricOpacity:             DefaultLyricOpacity,
 		LyricBarAlign:            DefaultLyricBarAlign,
+		BackgroundOpacity:        DefaultAppBackgroundOpacity,
 		// 默认不配远程签名服务：soda 包会优先用本机官方客户端的 bdms.node 签名。
 		SodaSignerURL:   "",
 		SodaSignerToken: "",
@@ -408,6 +414,16 @@ func normalizeWebSettings(settings WebSettings) WebSettings {
 		settings.LyricOpacity = 100
 	}
 	settings.LyricBarAlign = normalizeLyricBarAlign(settings.LyricBarAlign)
+	settings.BackgroundImage = normalizeBackgroundImageName(settings.BackgroundImage)
+	if settings.BackgroundOpacity <= 0 {
+		settings.BackgroundOpacity = DefaultAppBackgroundOpacity
+	}
+	if settings.BackgroundOpacity < 10 {
+		settings.BackgroundOpacity = 10
+	}
+	if settings.BackgroundOpacity > 100 {
+		settings.BackgroundOpacity = 100
+	}
 	settings.DownloadDir = normalizeWebDownloadDir(settings.DownloadDir)
 	return settings
 }

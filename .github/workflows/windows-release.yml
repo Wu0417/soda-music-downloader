@@ -175,6 +175,16 @@ jobs:
           Write-Host "zip size: $([math]::Round($len/1MB,1)) MB"
           if ($len -lt 20MB) { throw "zip too small, packaging likely incomplete" }
 
+      # 老版本（≤1.3.3）的一键升级只认名字里带 "downloader" 的 exe，
+      # 改名成 TvT Music 之后旧客户端会报「最新发布里没有找到桌面安装程序」。
+      # 这里永远多传一份旧文件名的副本，保证任何老版本都能一键升到新版本。
+      - name: Prepare legacy-compatible asset
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item 'TvT Music.exe' 'Soda Music Downloader.exe' -Force
+          if (-not (Test-Path 'Soda Music Downloader.exe')) { throw 'legacy alias copy failed' }
+
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
@@ -186,6 +196,7 @@ jobs:
           files: |
             music-dl.exe
             TvT Music.exe
+            Soda Music Downloader.exe
             TvT-Music-${{ steps.ver.outputs.tag }}-win64.zip
 
       # 只保留最新一版：删掉除本次 tag 之外的所有 Release（含其附件），tag 保留便于追溯。

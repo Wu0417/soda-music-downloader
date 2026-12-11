@@ -274,6 +274,35 @@
                     </label>
                     <p class="setting-hint">右侧工具栏图标旁显示名称。右上角月亮按钮可一键切换深浅色；界面缩放也支持 Ctrl + = / - / 0。</p>
                 </div>
+                <div class="cookie-item setting-item app-background-settings">
+                    <div class="settings-section-heading">
+                        <span class="settings-section-icon"><i class="fa-solid fa-image"></i></span>
+                        <span>
+                            <strong>自定义背景</strong>
+                            <small>背景固定在最底层，不会挡住按钮和文字</small>
+                        </span>
+                    </div>
+                    <div class="app-background-row">
+                        <div id="setting-app-background-preview" class="app-background-preview" data-empty="1">
+                            <span class="app-background-preview-hint">未选择图片</span>
+                        </div>
+                        <div class="app-background-actions">
+                            <input type="file" id="setting-app-background-file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden>
+                            <button type="button" class="btn-pill" id="setting-app-background-pick">
+                                <i class="fa-solid fa-folder-open" aria-hidden="true"></i> 选择图片
+                            </button>
+                            <button type="button" class="btn-pill" id="setting-app-background-remove" disabled>
+                                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> 移除背景
+                            </button>
+                            <p class="setting-hint" id="setting-app-background-status">支持 JPG / PNG / WebP，建议 1920×1080 以上，单张不超过 16MB。</p>
+                        </div>
+                    </div>
+                    <label for="setting-app-background-opacity">
+                        背景透明度 <output id="setting-app-background-opacity-value" for="setting-app-background-opacity">55%</output>
+                        <input type="range" id="setting-app-background-opacity" min="10" max="100" step="1" value="55">
+                    </label>
+                    <p class="setting-hint">数值越大背景越清晰；系统会自动压一层与主题同色的柔化蒙版，保证文字始终清晰。</p>
+                </div>
                 <div class="cookie-item setting-item lyric-appearance-settings">
                     <div class="settings-section-heading">
                         <span class="settings-section-icon"><i class="fa-solid fa-font"></i></span>

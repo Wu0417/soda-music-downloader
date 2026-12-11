@@ -1,4 +1,4 @@
-﻿TvT Music v1.3.3
+﻿TvT Music v1.3.4
 
 运行：双击 "TvT Music.exe"
 无需安装，解压即用；本机音源和本机服务都能直接用，不必先装 Node.js。
